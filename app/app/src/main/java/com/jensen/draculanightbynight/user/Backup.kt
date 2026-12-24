@@ -35,6 +35,6 @@ val UserState.hasProgress: Boolean
 
 /**
  * Loading a backup replaces everything with [backup]. The reader has begun (the file may predate Welcome), and the
- * notification baseline is [nowMillis], so nothing that has already arrived is announced.
+ * notification baseline is [nowMillis], so nothing that has already arrived is announced. A lost save is made good.
  */
-fun restored(backup: UserState, nowMillis: Long): UserState = backup.copy(onboarded = true, lastNotifiedAt = nowMillis)
+fun restored(backup: UserState, nowMillis: Long): UserState = backup.copy(onboarded = true, lastNotifiedAt = nowMillis, saveLost = false)

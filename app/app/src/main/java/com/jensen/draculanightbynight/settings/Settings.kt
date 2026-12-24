@@ -45,10 +45,11 @@ data class SettingsState(
     val total: Int = 0,
 )
 
-/** What the "Keep a copy up to date" row says (#205). */
-fun copySummary(target: CopyTarget?, zone: ZoneId): String {
+/** What the "Keep a copy up to date" row says (#205); [paused] after a save that could not be read ([UserState.saveLost]). */
+fun copySummary(target: CopyTarget?, zone: ZoneId, paused: Boolean): String {
     if (target == null) return "Off. Choose a file, and it is updated as you read"
     val name = target.name ?: "the file"
+    if (paused) return "Paused: your saved reading couldn't be read, so $name is left as it was. Load it to carry on from there"
     if (target.failed) return "Couldn't update $name. Choose the file again"
     val saved = target.savedAtMillis?.let { " · last saved ${Instant.ofEpochMilli(it).atZone(zone).format(Dates.DAY_TIME)}" }.orEmpty()
     return "Updating $name$saved"

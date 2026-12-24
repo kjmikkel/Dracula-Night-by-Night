@@ -72,6 +72,11 @@ data class UserState(
     val timelineHidden: Boolean = false,
     /** When the who's who was last opened; lines read since are marked new there (#204). Null: never. */
     val whosWhoSeenAt: Long? = null,
+    /**
+     * This state took the place of a saved one that could not be read. The kept copy may be all that is left of the
+     * reading, so it is not updated until the reader loads a file or chooses one to keep.
+     */
+    val saveLost: Boolean = false,
 ) {
     /** Readers from before the Welcome screen already chose a mode, so they count as onboarded. */
     val isOnboarded: Boolean

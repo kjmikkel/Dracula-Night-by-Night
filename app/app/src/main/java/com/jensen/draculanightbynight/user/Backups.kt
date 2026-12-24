@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -55,7 +56,8 @@ class Backups(
 
     init {
         scope.launch {
-            users.state.map(::encodeBackup).distinctUntilChanged().debounce(copyDelay.toMillis()).collect { text ->
+            // After a save that could not be read, the copy may be all that is left: leave it alone (see saveLost).
+            users.state.filter { !it.saveLost }.map(::encodeBackup).distinctUntilChanged().debounce(copyDelay.toMillis()).collect { text ->
                 _target.value?.let { updateCopy(it, text) }
             }
         }
@@ -100,6 +102,8 @@ class Backups(
         _target.value?.takeIf { it.uri != uri.toString() }?.let(::release)
         val target = CopyTarget(uri.toString(), displayName(uri), savedAtMillis = null)
         storeTarget(target)
+        // Only now that the new file has taken over, so the old one is never written.
+        users.acceptLostSave()
         updateCopy(target, encodeBackup(users.state.first()))
     }
 

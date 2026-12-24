@@ -1,16 +1,21 @@
 package com.jensen.draculanightbynight.user
 
+import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import androidx.test.core.app.ApplicationProvider
 import com.jensen.draculanightbynight.AppContainer
 import com.jensen.draculanightbynight.a11y.free
 import com.jensen.draculanightbynight.a11y.testApp
+import com.jensen.draculanightbynight.domain.ReadingMode
+import com.jensen.draculanightbynight.settings.SettingsViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -23,8 +28,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowLooper
 import java.io.File
 import java.time.Duration
+import java.time.LocalDate
 
 /** The copy kept up to date, through Android's content resolver (#205). */
 @RunWith(RobolectricTestRunner::class)
@@ -41,7 +48,7 @@ class BackupsTest {
     }
 
     @After fun tearDown() {
-        runBlocking { app.scope.coroutineContext.job.cancelAndJoin() }
+        runBlocking { (restarted + app).forEach { it.scope.coroutineContext.job.cancelAndJoin() } }
     }
 
     private fun eventually(check: () -> Boolean) {
@@ -111,7 +118,75 @@ class BackupsTest {
         assertEquals(app.users.state.first(), decodeBackup(backups.read(Uri.fromFile(file))!!))
     }
 
+    /** The app started again over a saved state it cannot read, with [copy] kept up to date until then. */
+    private suspend fun startedOverACorruptSave(copy: File): AppContainer {
+        app.users.markRead(ENTRY)
+        backups.keepCopy(Uri.fromFile(copy))
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val files = tmp.newFolder().also { File(it, "user_state.json").writeText("{ broken") }
+        val again = AppContainer(object : ContextWrapper(context) {
+            override fun getFilesDir() = files
+        })
+        restarted += again
+        copies = Backups(context, again.users, again.time, again.scope, copyDelay = Duration.ofMillis(10))
+        return again
+    }
+
+    private val restarted = mutableListOf<AppContainer>()
+    private lateinit var copies: Backups
+
+    @Test
+    fun aSaveThatCannotBeReadLeavesTheCopyAsItWas() = runBlocking {
+        val file = tmp.newFile("copy.json")
+        val again = startedOverACorruptSave(file)
+        val before = file.readText()
+        assertNull(again.users.state.first().readingMode) // the reader is back at Welcome
+        Thread.sleep(300)
+        assertEquals(before, file.readText())
+        // Beginning again and reading on are changes like any other, but the copy may be all that is left.
+        again.users.completeOnboarding(ReadingMode.Free, notify = false)
+        again.users.markRead(OTHER)
+        again.users.startOver(removeBookmarks = false, tempoStart = LocalDate.of(2026, 10, 14))
+        Thread.sleep(300)
+        assertEquals(before, file.readText())
+    }
+
+    @Test
+    fun loadingTheCopyBringsTheReadingBackAndKeepsItUpToDateAgain() = runBlocking {
+        val file = tmp.newFile("copy.json")
+        val again = startedOverACorruptSave(file)
+        again.users.completeOnboarding(ReadingMode.Free, notify = false)
+        again.users.restore(decodeBackup(copies.read(Uri.fromFile(file))!!)!!)
+        again.users.markRead(OTHER)
+        eventually { saved(file)?.progressOf(OTHER)?.readAtMillis != null }
+        assertTrue(saved(file)!!.progressOf(ENTRY).readAtMillis != null)
+    }
+
+    @Test
+    fun choosingAFileAfterwardsKeepsThatOneUpToDate() = runBlocking {
+        val old = tmp.newFile("copy.json")
+        val again = startedOverACorruptSave(old)
+        val before = old.readText()
+        val new = tmp.newFile("new.json")
+        copies.keepCopy(Uri.fromFile(new))
+        again.users.markRead(OTHER)
+        eventually { saved(new)?.progressOf(OTHER)?.readAtMillis != null }
+        assertEquals(before, old.readText())
+    }
+
+    @Test
+    fun settingsSaysTheCopyIsPausedAndHowToGetTheReadingBack() {
+        val again = runBlocking { startedOverACorruptSave(tmp.newFile("copy.json")) }
+        val viewModel = SettingsViewModel(again)
+        again.scope.launch { viewModel.copy.collect {} }
+        eventually {
+            ShadowLooper.idleMainLooper()
+            viewModel.copy.value.second.let { it.startsWith("Paused") && "copy.json" in it && "Load it" in it }
+        }
+    }
+
     private companion object {
+        const val OTHER = "1893-05-04-jonathan_harker-01"
         const val ENTRY = "1893-05-03-jonathan_harker-01"
     }
 }
