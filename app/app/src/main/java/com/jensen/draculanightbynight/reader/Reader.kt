@@ -47,8 +47,9 @@ fun readerFor(story: Story, user: UserState, entry: Entry): ReaderState {
     val progress = user.progressOf(entry.id)
     return ReaderState(
         entry = entry,
-        authorName = story.nameOf(entry.author) ?: entry.author,
-        recipientName = story.nameOf(entry.recipient),
+        // The entry is open, so its own heading already says who they are now.
+        authorName = story.authorOf(entry, read = true),
+        recipientName = story.recipientOf(entry, read = true),
         style = headerStyle(entry.type),
         startBlock = progress.blockIndex.coerceIn(0, (entry.body.size - 1).coerceAtLeast(0)),
         startOffset = progress.blockOffset,

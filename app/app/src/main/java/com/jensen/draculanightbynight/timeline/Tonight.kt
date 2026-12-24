@@ -84,7 +84,7 @@ fun tonightCard(story: Story, user: UserState, settings: ReadingSettings, now: I
         heading = arrived?.let { arrivalHeading(it.atZone(zone), now.atZone(zone)) } ?: READ_NOW,
         waiting = unread.size,
         entryId = first.id,
-        authorName = story.nameOf(first.author) ?: first.author,
+        authorName = story.authorOf(first, read = false),
         type = first.type,
         preview = first.preview,
     )

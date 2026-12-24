@@ -35,6 +35,13 @@ def unmatched_header_problems(headers: list[str]) -> list[Problem]:
             if not any(_normalise(h).startswith(a) for a in allowed)]
 
 
+def earlier_name_problems(records: tuple[dict, ...], entries: list[Entry]) -> list[Problem]:
+    """An earlier name ending at an entry that is not there would never be shown, and nobody would notice."""
+    ids = {e.id for e in entries}
+    return [Problem("error", r["earlier"]["until"], f"ends {r['id']}'s earlier name but is not an entry")
+            for r in records if "earlier" in r and r["earlier"]["until"] not in ids]
+
+
 def validate(entries: list[Entry], character_ids: set[str], reference: str,
              previous: dict[str, str]) -> list[Problem]:
     problems: list[Problem] = []

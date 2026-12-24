@@ -144,7 +144,7 @@ class TwoPaneNavigationTest {
     }
 
     private fun preview(id: String): String = story.entries.single { it.id == id }.preview
-    private fun author(id: String): String = story.nameOf(story.entries.single { it.id == id }.author) ?: story.entries.single { it.id == id }.author
+    private fun author(id: String): String = story.authorOf(story.entries.single { it.id == id }, read = true)
 
     /** The timeline's row for [id] (the Tonight card's preview is not clickable; the reader's text is not either). */
     private fun row(id: String) = hasText(preview(id)) and hasClickAction()

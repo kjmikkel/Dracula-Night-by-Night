@@ -142,7 +142,7 @@ private val readerTypes = listOf(
 )
 
 private val readerAuthors = mapOf(
-    "diary" to "Jonathan Harker", "letter" to "Mina Harker", "telegram" to "Arthur Holmwood", "newspaper" to "The Dailygraph",
+    "diary" to "Jonathan Harker", "letter" to "Mina Murray", "telegram" to "Arthur Holmwood", "newspaper" to "The Dailygraph",
     "phonograph" to "Dr. John Seward", "memo" to "Bram Stoker", "log" to "Captain of the Demeter",
 )
 

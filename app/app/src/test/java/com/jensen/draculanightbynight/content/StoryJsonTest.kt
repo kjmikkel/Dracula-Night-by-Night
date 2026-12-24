@@ -28,8 +28,8 @@ class StoryJsonTest {
         assertEquals(LocalTime.of(10, 0), e.time)
         assertEquals(BlockRole.PARA, e.body[1].role)
         assertEquals("9 May.—My dearest\nLucy", e.body[1].text)
-        assertEquals("Mina Harker", story.nameOf("mina_harker"))
-        assertNull(story.nameOf(null))
+        assertEquals("Mina Harker", story.authorOf(e, read = false))
+        assertNull(story.recipientOf(e, read = false))
     }
 
     @Test

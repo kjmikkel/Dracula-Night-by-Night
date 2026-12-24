@@ -39,7 +39,7 @@ fun buildWelcome(story: Story, now: ZonedDateTime): WelcomeState {
         seasonYear = seasonYear,
         calendarWaits = today.isBefore(seasonStart),
         firstEntryClose = firstEntryIsClose(story, today, now.toInstant(), now.zone),
-        firstEntryAuthor = first?.let { story.nameOf(it.author) },
+        firstEntryAuthor = first?.let { story.authorOf(it, read = false) },
         firstEntryTime = first?.time,
         calendarArrived = calendarArrivals(story.entries, now.toInstant(), now.zone),
         total = story.entries.size,

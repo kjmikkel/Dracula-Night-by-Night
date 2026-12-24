@@ -73,7 +73,7 @@ fun buildSettings(story: Story, user: UserState, now: ZonedDateTime): SettingsSt
         ahead = Duration.ofMinutes(user.skipAheadMinutes),
         storyDays = story.entries.map { it.date }.distinct(),
         offerStartTomorrow = tempoStart == today && firstEntryIsClose(story, today, now.toInstant(), now.zone),
-        firstEntryAuthor = first?.let { story.nameOf(it.author) },
+        firstEntryAuthor = first?.let { story.authorOf(it, read = false) },
         firstEntryTime = first?.time,
         bookmarks = user.progress.values.count { it.bookmarked },
         notify = user.notify,

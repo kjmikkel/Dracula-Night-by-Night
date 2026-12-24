@@ -1,4 +1,5 @@
 # id: display name, short name, aliases used in headers (matched case-insensitively as prefixes)
+# earlier: the name someone goes by until the entry that tells of the change; the later one would give it away
 jonathan_harker:
   name: Jonathan Harker
   short: Jonathan
@@ -6,6 +7,7 @@ jonathan_harker:
 mina_harker:
   name: Mina Harker
   short: Mina
+  earlier: {name: Mina Murray, until: 1893-08-24-mina_harker-01}
   aliases: [mina harker, mina murray, miss mina murray, miss wilhelmina murray, mrs. harker]
 lucy_westenra:
   name: Lucy Westenra

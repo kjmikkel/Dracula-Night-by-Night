@@ -30,7 +30,10 @@ private data class EntryJson(
 )
 
 @Serializable
-private data class CharacterJson(val id: String, val name: String, val short: String)
+private data class EarlierNameJson(val name: String, val until: String)
+
+@Serializable
+private data class CharacterJson(val id: String, val name: String, val short: String, val earlier: EarlierNameJson? = null)
 
 @Serializable
 private data class TextTieJson(val from: String, val text: String)
@@ -55,7 +58,7 @@ private val json = Json { ignoreUnknownKeys = true }
  */
 fun decodeStory(entriesJson: String, charactersJson: String, whosWhoJson: String? = null): Story {
     val characters = json.decodeFromString<List<CharacterJson>>(charactersJson)
-        .associate { it.id to Character(it.id, it.name, it.short) }
+        .associate { c -> c.id to Character(c.id, c.name, c.short, c.earlier?.let { EarlierName(it.name, it.until) }) }
     val entries = json.decodeFromString<List<EntryJson>>(entriesJson).map { e ->
         Entry(
             id = e.id,

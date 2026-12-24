@@ -45,6 +45,10 @@
     "short": "Lucy"
   },
   {
+    "earlier": {
+      "name": "Mina Murray",
+      "until": "1893-08-24-mina_harker-01"
+    },
     "id": "mina_harker",
     "name": "Mina Harker",
     "short": "Mina"
