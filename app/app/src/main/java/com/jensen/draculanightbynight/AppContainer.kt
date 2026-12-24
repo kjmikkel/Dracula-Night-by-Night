@@ -56,7 +56,7 @@ class AppContainer(context: Context) {
     val users = UserRepository(
         DataStoreFactory.create(
             serializer = UserStateSerializer,
-            corruptionHandler = ReplaceFileCorruptionHandler { UserState() },
+            corruptionHandler = ReplaceFileCorruptionHandler { UserState(saveLost = true) },
             scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
             produceFile = { File(context.filesDir, "user_state.json") },
         ),

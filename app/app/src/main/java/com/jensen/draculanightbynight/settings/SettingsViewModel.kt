@@ -75,9 +75,9 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
     fun startOver(removeBookmarks: Boolean, tempoStart: LocalDate) = update { app.users.startOver(removeBookmarks, tempoStart) }
 
     /** The kept copy and what its row says (#205). */
-    val copy: StateFlow<Pair<CopyTarget?, String>> = combine(app.backups.target, app.time.ticks()) { target, now ->
-        target to copySummary(target, now.zone)
-    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null to copySummary(null, ZoneOffset.UTC))
+    val copy: StateFlow<Pair<CopyTarget?, String>> = combine(app.backups.target, app.users.state, app.time.ticks()) { target, user, now ->
+        target to copySummary(target, now.zone, paused = user.saveLost)
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), null to copySummary(null, ZoneOffset.UTC, paused = false))
 
     private val _pendingImport = MutableStateFlow<UserState?>(null)
 

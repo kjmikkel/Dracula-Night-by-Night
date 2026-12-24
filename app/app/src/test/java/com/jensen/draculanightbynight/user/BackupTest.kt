@@ -52,4 +52,9 @@ class BackupTest {
     fun restoringReplacesEverythingButAnnouncesNothingThatAlreadyArrived() {
         assertEquals(reading.copy(onboarded = true, lastNotifiedAt = 99), restored(reading.copy(onboarded = false), nowMillis = 99))
     }
+
+    @Test
+    fun loadingAFileSavedWhileTheCopyWasPausedLetsItCarryOn() {
+        assertFalse(restored(reading.copy(saveLost = true), nowMillis = 99).saveLost)
+    }
 }

@@ -140,6 +140,11 @@ class UserRepository(private val store: DataStore<UserState>, private val time: 
         store.updateData { restored(backup, time.millis()) }
     }
 
+    /** The reader chose a file to keep up to date: whatever the last one holds, this state is the one to copy now. */
+    suspend fun acceptLostSave() {
+        store.updateData { it.copy(saveLost = false) }
+    }
+
     /** Whether the timeline is hidden beside an open entry (two panes only). */
     suspend fun setTimelineHidden(hidden: Boolean) {
         store.updateData { it.copy(timelineHidden = hidden) }
