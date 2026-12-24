@@ -25,7 +25,10 @@ def load_characters(yaml_text: str) -> Characters:
     data = yaml.safe_load(yaml_text) or {}
     records, aliases, diary_types = [], [], {}
     for cid, rec in data.items():
-        records.append({"id": cid, "name": rec["name"], "short": rec["short"]})
+        record = {"id": cid, "name": rec["name"], "short": rec["short"]}
+        if "earlier" in rec:
+            record["earlier"] = {"name": rec["earlier"]["name"], "until": rec["earlier"]["until"]}
+        records.append(record)
         for alias in rec.get("aliases", []):
             aliases.append((normalise_name(alias), cid))
         if "diary_type" in rec:

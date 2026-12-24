@@ -12,7 +12,7 @@ from .repeats import mark_repeats
 from .review import review_html, review_rows
 from .source import load_source
 from .split import assign_ids, split_entries
-from .validate import Problem, fingerprint_of_json, unmatched_header_problems, validate
+from .validate import Problem, earlier_name_problems, fingerprint_of_json, unmatched_header_problems, validate
 from .whos_who import WhosWho, load_whos_who, whos_who_json, whos_who_problems, whos_who_review_html
 
 DATA_DIR = Path(__file__).resolve().parent.parent
@@ -36,6 +36,7 @@ def run_pipeline(data_dir: Path) -> PipelineRun:
     mark_repeats(entries, chars)
     problems = validate(entries, chars.ids, reference_text(html), _previous_fingerprints(data_dir))
     problems += unmatched_header_problems(unmatched)
+    problems += earlier_name_problems(chars.records, entries)
     yaml_path = data_dir / "whos_who.yaml"
     whos_who = load_whos_who(yaml_path.read_text(encoding="utf-8") if yaml_path.exists() else "")
     problems += whos_who_problems(whos_who, entries)

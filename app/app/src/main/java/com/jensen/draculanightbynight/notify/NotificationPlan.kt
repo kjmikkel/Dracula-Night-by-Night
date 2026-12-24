@@ -49,12 +49,12 @@ private fun arrivalsContent(story: Story, arrived: List<Entry>): NotificationCon
     0 -> null
     // One entry: its opening says what is waiting; the date is kept aside (#194).
     1 -> arrived.single().let { e ->
-        NotificationContent(arrivalTitle(e.type, story.nameOf(e.author) ?: e.author), e.preview, openEntryId = e.id, subText = e.storyDayTime)
+        NotificationContent(arrivalTitle(e.type, story.authorOf(e, read = false)), e.preview, openEntryId = e.id, subText = e.storyDayTime)
     }
     else -> NotificationContent(
         title = "${arrived.size} new entries",
-        text = arrived.joinToString(", ") { story.nameOf(it.author) ?: it.author },
-        lines = arrived.map { "${story.nameOf(it.author) ?: it.author} · ${typeLabel(it.type)}" },
+        text = arrived.joinToString(", ") { story.authorOf(it, read = false) },
+        lines = arrived.map { "${story.authorOf(it, read = false)} · ${typeLabel(it.type)}" },
     )
 }
 

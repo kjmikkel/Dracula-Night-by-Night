@@ -70,6 +70,18 @@ def test_unmatched_headers_warn_unless_allowed():
     ]
 
 
+def test_an_earlier_name_must_end_at_an_entry_that_exists():
+    from pipeline.validate import earlier_name_problems
+
+    records = ({"id": "mina_harker", "name": "Mina Harker", "short": "Mina",
+                "earlier": {"name": "Mina Murray", "until": "a"}},
+               {"id": "lucy_westenra", "name": "Lucy Westenra", "short": "Lucy"})
+    assert earlier_name_problems(records, [good("a")]) == []
+    assert earlier_name_problems(records, [good("b")]) == [
+        Problem("error", "a", "ends mina_harker's earlier name but is not an entry"),
+    ]
+
+
 def test_id_pointing_at_different_text_warns():
     assert validate([good()], IDS, "Hello there.", {"a": "goodbye"}) == [
         Problem("warning", "a", "id now points at different text (was 'goodbye...')"),

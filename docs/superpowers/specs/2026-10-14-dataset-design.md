@@ -79,6 +79,8 @@ HTML class mapping (initial): `r` → `dateline`/`signoff` (by position), `nind`
 shorthand.)" → `note`.
 
 **Characters** (`characters.json`): `[{ "id": "jonathan_harker", "name": "Jonathan Harker", "short": "Harker" }]`.
+Someone who changes name also has `"earlier": { "name": "Mina Murray", "until": "1893-08-24-mina_harker-01" }`: the name
+used for entries before `until`, the entry that tells of the change.
 Every `author`/`recipient` must exist here. Non-person authors (e.g. a
 newspaper such as `dailygraph`, a ship's captain, a firm of solicitors) are
 also listed here so they work with the app's filter.

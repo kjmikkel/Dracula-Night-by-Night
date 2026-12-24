@@ -68,7 +68,7 @@ fun timelineRow(story: Story, user: UserState, entry: Entry): TimelineRow {
     val progress = user.progressOf(entry.id)
     return TimelineRow(
         id = entry.id,
-        authorName = story.nameOf(entry.author) ?: entry.author,
+        authorName = story.authorOf(entry, read = progress.readAtMillis != null),
         type = entry.type,
         timeLabel = entry.storyTime.orEmpty(),
         timeEstimated = entry.timeEstimated && !entry.undated,
@@ -98,7 +98,7 @@ fun buildTimeline(
     val next = locked
         .mapNotNull { e -> Arrivals.arrivesAt(e, settings, zone)?.let { e to it } }
         .minByOrNull { it.second }
-        ?.let { (e, at) -> NextTeaser(story.nameOf(e.author) ?: e.author, e.type, at.atZone(zone)) }
+        ?.let { (e, at) -> NextTeaser(story.authorOf(e, read = false), e.type, at.atZone(zone)) }
     return TimelineState(
         days = days,
         next = next,

@@ -26,7 +26,10 @@ data class Block(val role: BlockRole, val spans: List<Span>, val repeats: IntRan
     }
 }
 
-data class Character(val id: String, val name: String, val short: String)
+/** A name someone goes by until entry [until], which tells of the change: Mina Murray, until she writes of her wedding. */
+data class EarlierName(val name: String, val until: String)
+
+data class Character(val id: String, val name: String, val short: String, val earlier: EarlierName? = null)
 
 data class Entry(
     val id: String,
@@ -74,13 +77,32 @@ val Entry.storyDayTime: String?
 
 /** The whole novel: entries in story order (in-story date, time, then position in the book). */
 class Story(entries: List<Entry>, val characters: Map<String, Character>, val whosWho: WhosWho = WhosWho.EMPTY) {
-    val entries: List<Entry> = entries.sortedWith(compareBy<Entry>({ it.date }, { it.time }, { it.order }))
+    val entries: List<Entry> = entries.sortedWith(STORY_ORDER)
     private val byId = this.entries.associateBy { it.id }
 
     fun entry(id: String): Entry? = byId[id]
 
-    fun nameOf(characterId: String?): String? = characterId?.let { characters[it]?.name ?: it }
+    /**
+     * Who wrote [entry], by the name they go by at that point in the story. The entry that tells of a new name keeps the
+     * old one until it is [read], so a list, a card or a notification never gives the change away.
+     */
+    fun authorOf(entry: Entry, read: Boolean): String = nameAt(entry.author, entry, read)
+
+    /** Who [entry] is written to, named as in [authorOf]; null when it is to nobody. */
+    fun recipientOf(entry: Entry, read: Boolean): String? = entry.recipient?.let { nameAt(it, entry, read) }
+
+    private fun nameAt(characterId: String, entry: Entry, read: Boolean): String {
+        val character = characters[characterId] ?: return characterId
+        val earlier = character.earlier ?: return character.name
+        val change = byId[earlier.until] ?: return character.name
+        val changed = if (entry.id == change.id) read else STORY_ORDER.compare(entry, change) > 0
+        return if (changed) character.name else earlier.name
+    }
 
     /** The story's first entry with a date and time of its own: Harker's 3 May, after the undated preface (#199). */
     val firstTimedEntry: Entry? get() = entries.firstOrNull { !it.undated }
+
+    private companion object {
+        val STORY_ORDER: Comparator<Entry> = compareBy({ it.date }, { it.time }, { it.order })
+    }
 }

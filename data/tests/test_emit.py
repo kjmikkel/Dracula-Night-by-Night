@@ -49,3 +49,11 @@ def test_entries_json_is_sorted_by_order_and_stable():
 def test_characters_json():
     chars = load_characters("lucy:\n  name: Lucy Westenra\n  short: Lucy\n  aliases: [lucy]\n")
     assert json.loads(characters_json(chars)) == [{"id": "lucy", "name": "Lucy Westenra", "short": "Lucy"}]
+
+
+def test_an_earlier_name_is_emitted_with_the_entry_that_ends_it():
+    chars = load_characters("mina:\n  name: Mina Harker\n  short: Mina\n"
+                            "  earlier: {name: Mina Murray, until: 1893-08-24-mina-01}\n")
+    assert json.loads(characters_json(chars)) == [
+        {"id": "mina", "name": "Mina Harker", "short": "Mina",
+         "earlier": {"name": "Mina Murray", "until": "1893-08-24-mina-01"}}]
