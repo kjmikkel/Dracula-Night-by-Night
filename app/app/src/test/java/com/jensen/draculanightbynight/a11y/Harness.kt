@@ -18,6 +18,7 @@ import com.jensen.draculanightbynight.ui.DraculaTheme
 import com.jensen.draculanightbynight.user.ReadingFont
 import com.jensen.draculanightbynight.user.TextSize
 import com.jensen.draculanightbynight.user.ThemeChoice
+import com.jensen.draculanightbynight.user.testStorage
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -85,9 +86,8 @@ fun testApp(saved: String? = null): AppContainer {
     val own = object : android.content.ContextWrapper(context) {
         override fun getFilesDir(): java.io.File = files
     }
-    val app = AppContainer(own).also { it.clock.travelTo(FIXED_NOW) }
-    // Starting saves the notification baseline. DataStore deletes the old file before moving the new one in, so a screen
-    // that begins to read just then gets the defaults, with no lost save, and keeps them: wait until it's saved.
+    val app = AppContainer(own, testStorage(files)).also { it.clock.travelTo(FIXED_NOW) }
+    // Starting saves the notification baseline: wait until it's saved, so that the test begins with nothing being written.
     if (saved != null) runBlocking {
         while (app.users.state.first().lastNotifiedAt == null) delay(10)
     }

@@ -124,9 +124,10 @@ class BackupsTest {
         backups.keepCopy(Uri.fromFile(copy))
         val context = ApplicationProvider.getApplicationContext<Context>()
         val files = tmp.newFolder().also { File(it, "user_state.json").writeText("{ broken") }
-        val again = AppContainer(object : ContextWrapper(context) {
+        val own = object : ContextWrapper(context) {
             override fun getFilesDir() = files
-        })
+        }
+        val again = AppContainer(own, testStorage(files))
         restarted += again
         copies = Backups(context, again.users, again.time, again.scope, copyDelay = Duration.ofMillis(10))
         return again

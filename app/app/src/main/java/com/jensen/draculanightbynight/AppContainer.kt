@@ -3,6 +3,8 @@ package com.jensen.draculanightbynight
 import android.app.Application
 import android.content.Context
 import androidx.datastore.core.DataStoreFactory
+import androidx.datastore.core.FileStorage
+import androidx.datastore.core.Storage
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import com.jensen.draculanightbynight.content.StoryRepository
 import com.jensen.draculanightbynight.content.decodeStory
@@ -26,8 +28,11 @@ import java.io.File
 import java.io.FileNotFoundException
 import java.time.Clock
 
-/** Hand-wired dependencies; one per process. */
-class AppContainer(context: Context) {
+/** Hand-wired dependencies; one per process. [storage] is where the reader's state is kept; only tests pass another. */
+class AppContainer(
+    context: Context,
+    storage: Storage<UserState> = FileStorage(UserStateSerializer) { File(context.filesDir, "user_state.json") },
+) {
     /** The device clock; debug builds can move it (time travel). */
     val clock = ShiftableClock(Clock.systemUTC())
 
@@ -55,10 +60,9 @@ class AppContainer(context: Context) {
 
     val users = UserRepository(
         DataStoreFactory.create(
-            serializer = UserStateSerializer,
+            storage = storage,
             corruptionHandler = ReplaceFileCorruptionHandler { UserState(saveLost = true) },
             scope = CoroutineScope(Dispatchers.IO + SupervisorJob()),
-            produceFile = { File(context.filesDir, "user_state.json") },
         ),
         time,
     )
