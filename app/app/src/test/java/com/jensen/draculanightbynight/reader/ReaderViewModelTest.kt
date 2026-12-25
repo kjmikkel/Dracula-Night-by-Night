@@ -69,9 +69,10 @@ class ReaderViewModelTest {
         )
 
     /** Opens [id] in a reader that started Same tempo on 14 October, and returns the reader's saved state. */
-    private suspend fun TestScope.open(id: String): Pair<ReaderUi, UserState> {
+    private suspend fun TestScope.open(id: String, paused: Boolean = false): Pair<ReaderUi, UserState> {
         val users = users()
         users.setMode(ReadingMode.SameTempo(LocalDate.of(2026, 10, 14)))
+        if (paused) users.pause()
         val viewModel = ReaderViewModel(StoryRepository { TestStory.small }, users, flowOf(dayThreeNoon), backgroundScope, id, false, SavedStateHandle())
         val ui = viewModel.state.first { it != ReaderUi.Loading }
         advanceUntilIdle()
@@ -102,6 +103,13 @@ class ReaderViewModelTest {
         // #195; Arrivals.arrivesAt already moves it earlier by any skip ahead.
         assertEquals("It arrives on Tuesday 20 October, 10:00.", lockedNote(ZonedDateTime.parse("2026-10-20T10:00Z")))
         assertNull(lockedNote(null))
+    }
+
+    @Test
+    fun aLockedEntryInAPausedStoryWaitsForResuming() = runTest {
+        assertEquals(ReaderUi.Locked(ZonedDateTime.parse("2026-10-20T10:00Z"), paused = true), open("may09", paused = true).first)
+        assertEquals("It arrives after you resume.", lockedNote(ZonedDateTime.parse("2026-10-20T10:00Z"), paused = true))
+        assertNull(lockedNote(null, paused = true))
     }
 
     @Test

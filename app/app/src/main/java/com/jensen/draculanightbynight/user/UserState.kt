@@ -14,7 +14,9 @@ import kotlinx.serialization.json.Json
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
+import java.time.ZoneId
 
 private const val MODE_CALENDAR = "calendar"
 private const val MODE_TEMPO = "tempo"
@@ -64,6 +66,10 @@ data class UserState(
     val seasonYear: Int? = null,
     val tempoStart: String? = null,
     val skipAheadMinutes: Long = 0,
+    /** When the reader paused the story (epoch milliseconds, Same tempo only); null while it runs. */
+    val pausedAt: Long? = null,
+    /** The zone they paused in, by its id: entries are due by the clock on the wall there. */
+    val pausedZone: String? = null,
     val progress: Map<String, EntryProgress> = emptyMap(),
     val onboarded: Boolean = false,
     /** The reader wants notifications (Android may still block them). */
@@ -109,12 +115,21 @@ data class UserState(
         }
 
     val settings: ReadingSettings?
-        get() = readingMode?.let { ReadingSettings(it, Duration.ofMinutes(skipAheadMinutes)) }
+        get() = readingMode?.let { mode ->
+            val heldAt = pausedAt?.takeIf { mode is ReadingMode.SameTempo }?.let(Instant::ofEpochMilli)
+            // A zone this phone doesn't know (from a backup, say) counts as unknown rather than failing.
+            val heldZone = pausedZone?.takeIf { heldAt != null }?.let { runCatching { ZoneId.of(it) }.getOrNull() }
+            ReadingSettings(mode, Duration.ofMinutes(skipAheadMinutes), heldAt, heldZone)
+        }
 
-    fun withMode(newMode: ReadingMode): UserState = when (newMode) {
-        is ReadingMode.Calendar -> copy(mode = MODE_CALENDAR, seasonYear = newMode.seasonYear, skipAheadMinutes = 0)
-        is ReadingMode.SameTempo -> copy(mode = MODE_TEMPO, tempoStart = newMode.startDate.toString(), skipAheadMinutes = 0)
-        ReadingMode.Free -> copy(mode = MODE_FREE, skipAheadMinutes = 0)
+    /** Follows [newMode] from now on: at its own pace (no skip ahead) and running (no pause). */
+    fun withMode(newMode: ReadingMode): UserState {
+        val running = copy(skipAheadMinutes = 0, pausedAt = null, pausedZone = null)
+        return when (newMode) {
+            is ReadingMode.Calendar -> running.copy(mode = MODE_CALENDAR, seasonYear = newMode.seasonYear)
+            is ReadingMode.SameTempo -> running.copy(mode = MODE_TEMPO, tempoStart = newMode.startDate.toString())
+            ReadingMode.Free -> running.copy(mode = MODE_FREE)
+        }
     }
 
     /** The saved timeline filter; unknown names are dropped. */

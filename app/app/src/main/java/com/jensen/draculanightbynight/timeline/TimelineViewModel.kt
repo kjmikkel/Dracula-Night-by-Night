@@ -52,6 +52,14 @@ class TimelineViewModel(private val app: AppContainer) : ViewModel() {
         viewModelScope.launch { app.users.setSkipAhead(0) }
     }
 
+    fun pause() {
+        viewModelScope.launch { app.users.pause() }
+    }
+
+    fun resume() {
+        viewModelScope.launch { app.users.resume() }
+    }
+
     /** "Carry on from here": worked out again now, since the dialog may have been open past midnight. */
     fun carryOn() {
         viewModelScope.launch {

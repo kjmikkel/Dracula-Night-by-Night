@@ -18,11 +18,11 @@ fun announceFrom(user: UserState, now: Instant): Instant? =
 
 /**
  * When the app must wake next to notify: the next arrival or the new-season prompt, whichever comes first.
- * Null when the reader turned notifications off, Android blocks them, or nothing is left to announce.
+ * Null when the reader turned notifications off or paused the story, Android blocks them, or nothing is left to announce.
  */
 fun nextWake(story: Story, user: UserState, now: Instant, zone: ZoneId, notificationsAllowed: Boolean): Instant? {
     if (!user.notify || !notificationsAllowed) return null
-    val settings = user.settings ?: return null
+    val settings = user.settings?.takeIf { it.heldAt == null } ?: return null
     // Something arrived unannounced (the phone was off, or the clock jumped past it): wake at once.
     val from = announceFrom(user, now)
     if (from != null && Arrivals.between(story, user, settings, from, now, zone).isNotEmpty()) return now

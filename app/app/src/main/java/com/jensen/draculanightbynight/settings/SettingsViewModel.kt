@@ -48,6 +48,10 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     fun setTempoStart(date: LocalDate) = update { app.users.setTempoStart(date) }
 
+    fun pause() = update { app.users.pause() }
+
+    fun resume() = update { app.users.resume() }
+
     /** Unlocks everything up to the end of story [day]; never moves backwards. */
     fun skipToDay(day: LocalDate) = update {
         val user = app.users.state.first()

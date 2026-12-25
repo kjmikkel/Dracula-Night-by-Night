@@ -200,6 +200,17 @@ val cases: List<Case> = listOf(
         "timeline-ahead", setOf("TimelineScreen"), ready = "Back to real time",
         seed = { tempo(); users.setSkipAhead(2 * 24 * 60) },
     ) { Timeline(it) },
+    // Paused with everything read, so the list opens at its end, by the Next card. In the large looks the paused line is
+    // above the screen then; the case after this one shows it.
+    Case(
+        "timeline-paused", setOf("TimelineScreen"), ready = "Paused: arrives after you resume",
+        seed = { tempo(); arrived().forEach { id -> users.markRead(id) }; users.pause() },
+    ) { Timeline(it) },
+    Case(
+        "timeline-paused-waiting", setOf("TimelineScreen"), ready = "Paused since",
+        seed = { tempo(); users.pause() },
+        expect = Expectations(headings = timelineHeadings, cardTag = "tonight-card"),
+    ) { Timeline(it) },
     // Scrolled, the cards shrink to one line each (#180). In the large looks they are in the list, so nothing shrinks.
     Case(
         "timeline-scrolled", setOf("TimelineScreen"), ready = " · Jonathan Harker",
@@ -254,6 +265,15 @@ val cases: List<Case> = listOf(
         expect = Expectations(headings = listOf("Bookmarks"), groups = listOf(listOf("Story order", "Recently bookmarked"))),
     ) { Bookmarks(it) },
     Case(
+        "bookmarks-paused", setOf("BookmarksScreen"), ready = "arrives after you resume",
+        seed = { tempo(); users.toggleBookmark(JONATHAN_4_MAY); users.toggleBookmark(JONATHAN_8_MAY); users.pause() },
+    ) { Bookmarks(it) },
+    Case(
+        "read-now-dialog-paused", setOf("ReadNowDialog"), ready = "This entry arrives after you resume.",
+        seed = { tempo(); users.toggleBookmark(JONATHAN_8_MAY); users.pause() },
+        open = { tap("Locked") },
+    ) { Bookmarks(it) },
+    Case(
         "search", setOf("SearchScreen"), ready = "Find a name",
         expect = Expectations(headings = listOf("Search")),
     ) { Search(it) },
@@ -277,6 +297,10 @@ val cases: List<Case> = listOf(
             ),
             toggles = listOf("Skip repeated dates", "Hide “From … to …” in letters and telegrams"),
         ),
+    ) { Settings(it) },
+    Case(
+        "settings-paused", setOf("SettingsScreen"), ready = "Resume the story",
+        seed = { tempo(); users.pause() },
     ) { Settings(it) },
     Case("settings-mode", setOf("ModeDialog"), ready = "How to read", open = { tap("Mode") }) { Settings(it) },
     Case("settings-start-date", setOf("SettingsScreen"), ready = "Choose", open = { tap("Start date") }) { Settings(it) },

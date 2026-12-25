@@ -36,6 +36,7 @@ class ScheduleKeyTest {
         val key = scheduleKey(base)
         listOf(
             base.copy(skipAheadMinutes = 90),
+            base.copy(pausedAt = 5),
             base.withMode(ReadingMode.Free),
             base.copy(notify = false),
             base.updateProgress("may04") { it.copy(readAtMillis = 2) },

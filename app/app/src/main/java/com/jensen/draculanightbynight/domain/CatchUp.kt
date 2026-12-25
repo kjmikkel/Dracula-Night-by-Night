@@ -25,10 +25,12 @@ data class CatchUp(
 /**
  * The offer to a reader who comes back In the same tempo to [DAYS_MISSED] or more story days of entries; null when there
  * is nothing to catch up on. It counts from the last entry they opened, so one left out long ago doesn't pull the story
- * back to it. Skip ahead doesn't count: entries the reader sent for early were not missed.
+ * back to it. Skip ahead doesn't count: entries the reader sent for early were not missed. Nor is anything missed while
+ * the story is paused.
  */
 fun catchUp(story: Story, user: UserState, settings: ReadingSettings, now: Instant, zone: ZoneId): CatchUp? {
     val mode = settings.mode as? ReadingMode.SameTempo ?: return null
+    if (settings.heldAt != null) return null
     fun opened(id: String) = user.progressOf(id).readAtMillis != null
     val waiting = story.entries
         .drop(story.entries.indexOfLast { opened(it.id) } + 1)

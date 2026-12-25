@@ -72,6 +72,15 @@ class BookmarksTest {
     }
 
     @Test
+    fun aLockedBookmarkSaysItWaitsForResuming() {
+        // Paused on 15 October: the date 5 May would have arrived on, 16 October, has passed.
+        val user = UserState(progress = mapOf("may05" to EntryProgress(bookmarked = true)))
+        val held = tempo.copy(heldAt = Instant.parse("2026-10-15T15:00:00Z"))
+        val row = bookmarks(TestStory.small, user, held, Instant.parse("2026-11-01T12:00:00Z"), utc, BookmarkSort.STORY).single()
+        assertEquals("Locked, arrives after you resume. 5 May, 10:00, Jonathan Harker, Journal", lockedDescription(row))
+    }
+
+    @Test
     fun aReadableBookmarkNeedsNoLockedDescription() {
         assertNull(lockedDescription(bookmarks(TestStory.small, marked("may03" to 1L), free, later, utc, BookmarkSort.STORY).single()))
     }

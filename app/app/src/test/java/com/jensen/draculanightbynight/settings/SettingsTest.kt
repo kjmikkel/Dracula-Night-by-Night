@@ -10,6 +10,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
@@ -49,6 +50,30 @@ class SettingsTest {
         assertTrue(settings(today, "2026-10-15T21:30Z").offerStartTomorrow)
         assertFalse(settings(today, "2026-10-15T12:00Z").offerStartTomorrow)
         assertFalse(settings(UserState().withMode(ReadingMode.SameTempo(october14)), "2026-10-15T21:30Z").offerStartTomorrow)
+    }
+
+    @Test
+    fun pauseIsOfferedWhileSomethingIsStillToArrive() {
+        val tempo = UserState().withMode(ReadingMode.SameTempo(october14))
+        assertTrue(settings(tempo, "2026-10-15T12:00Z").canPause)
+        assertFalse("everything has arrived", settings(tempo, "2026-10-21T12:00Z").canPause)
+        assertFalse(settings(UserState().withMode(ReadingMode.Calendar(2026)), "2026-05-04T12:00Z").canPause)
+        assertFalse(settings(UserState().withMode(ReadingMode.Free), "2026-10-15T12:00Z").canPause)
+    }
+
+    @Test
+    fun aPausedStorySaysSinceWhenInsteadOfOfferingToPause() {
+        val paused = UserState().withMode(ReadingMode.SameTempo(october14)).copy(pausedAt = Instant.parse("2026-10-15T15:00:00Z").toEpochMilli())
+        val s = settings(paused, "2026-11-01T12:00Z")
+        assertEquals(october15, s.pausedOn)
+        assertFalse(s.canPause)
+    }
+
+    @Test
+    fun aPausedStoryDoesNotOfferToStartTomorrow() {
+        // Starting tomorrow would end the pause without saying so.
+        val paused = UserState().withMode(ReadingMode.SameTempo(october15)).copy(pausedAt = Instant.parse("2026-10-15T21:00:00Z").toEpochMilli())
+        assertFalse(settings(paused, "2026-10-15T21:30Z").offerStartTomorrow)
     }
 
     @Test

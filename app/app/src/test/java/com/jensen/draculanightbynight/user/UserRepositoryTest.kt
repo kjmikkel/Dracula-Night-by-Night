@@ -20,6 +20,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import java.io.File
 import java.time.Clock
+import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -182,9 +183,103 @@ class UserRepositoryTest {
         assertEquals(millis("2026-10-14T18:01:00Z"), baselineAfter("2026-10-14T18:01:00Z") { repo.setMode(ReadingMode.Calendar(2026)) })
         assertEquals(millis("2026-10-14T18:02:00Z"), baselineAfter("2026-10-14T18:02:00Z") { repo.setSkipAhead(90) })
         assertEquals(millis("2026-10-14T18:03:00Z"), baselineAfter("2026-10-14T18:03:00Z") { repo.setTempoStart(LocalDate.of(2026, 10, 1)) })
+        assertEquals(millis("2026-10-14T18:03:20Z"), baselineAfter("2026-10-14T18:03:20Z") { repo.pause() })
+        assertEquals(millis("2026-10-14T18:03:40Z"), baselineAfter("2026-10-14T18:03:40Z") { repo.resume() })
         // Turning notifications off keeps the baseline; turning them on moves it, so nothing old is announced.
-        assertEquals(millis("2026-10-14T18:03:00Z"), baselineAfter("2026-10-14T18:04:00Z") { repo.setNotify(false) })
+        assertEquals(millis("2026-10-14T18:03:40Z"), baselineAfter("2026-10-14T18:04:00Z") { repo.setNotify(false) })
         assertEquals(millis("2026-10-14T18:05:00Z"), baselineAfter("2026-10-14T18:05:00Z") { repo.setNotify(true) })
+    }
+
+    @Test
+    fun pausingRemembersWhenAndStaysPut() = runTest {
+        val repo = repository()
+        repo.setTempoStart(LocalDate.of(2026, 10, 1))
+        val first = clock.now.toEpochMilli()
+        repo.pause()
+        clock.now = clock.now.plusSeconds(3600)
+        repo.pause()
+        assertEquals(first, repo.state.first().pausedAt)
+    }
+
+    @Test
+    fun resumingTwiceMovesTheStoryOnce() = runTest {
+        val repo = repository()
+        repo.setTempoStart(LocalDate.of(2026, 10, 1))
+        repo.pause()
+        clock.now = clock.now.plus(Duration.ofDays(3))
+        repo.resume()
+        val resumed = repo.state.first()
+        clock.now = clock.now.plus(Duration.ofDays(3))
+        repo.resume()
+        assertEquals(ReadingMode.SameTempo(LocalDate.of(2026, 10, 4)), resumed.readingMode)
+        assertEquals(resumed, repo.state.first())
+    }
+
+    @Test
+    fun aPauseRemembersTheZoneItWasMadeIn() = runTest {
+        val repo = repository()
+        zone = ZoneId.of("Europe/Copenhagen")
+        repo.setTempoStart(LocalDate.of(2026, 10, 1))
+        repo.pause()
+        zone = ZoneId.of("America/New_York")
+        assertEquals(ZoneId.of("Europe/Copenhagen"), repo.state.first().settings!!.heldZone)
+        clock.now = clock.now.plusSeconds(1)
+        repo.resume()
+        assertNull(repo.state.first().pausedZone)
+    }
+
+    @Test
+    fun aDoubleTapDoesNotUndoItself() = runTest {
+        // Resume takes Pause's place on the screen at once, so the second tap asks for the opposite.
+        val repo = repository()
+        repo.setTempoStart(LocalDate.of(2026, 10, 1))
+        repo.pause()
+        clock.now = clock.now.plusMillis(200)
+        repo.resume()
+        assertTrue("still paused", repo.state.first().settings!!.heldAt != null)
+        clock.now = clock.now.plus(Duration.ofDays(3))
+        repo.resume()
+        clock.now = clock.now.plusMillis(200)
+        repo.pause()
+        assertNull("still running", repo.state.first().pausedAt)
+        clock.now = clock.now.plusSeconds(1)
+        repo.pause()
+        assertTrue("a later tap counts", repo.state.first().settings!!.heldAt != null)
+    }
+
+    @Test
+    fun choosingTheSameStartDateKeepsThePause() = runTest {
+        val repo = repository()
+        repo.setTempoStart(LocalDate.of(2026, 10, 1))
+        repo.pause()
+        val paused = repo.state.first()
+        clock.now = clock.now.plus(Duration.ofDays(21))
+        repo.setTempoStart(LocalDate.of(2026, 10, 1))
+        assertEquals(paused, repo.state.first())
+        repo.setTempoStart(LocalDate.of(2026, 10, 2))
+        assertNull("another date ends it", repo.state.first().pausedAt)
+    }
+
+    @Test
+    fun pausingDoesNothingInTheOtherModes() = runTest {
+        val repo = repository()
+        listOf(ReadingMode.Calendar(2026), ReadingMode.Free).forEach { mode ->
+            repo.setMode(mode)
+            repo.pause()
+            assertNull("$mode", repo.state.first().pausedAt)
+        }
+    }
+
+    @Test
+    fun aPausedBackupIsStillPausedWhenLoaded() = runTest {
+        val repo = repository()
+        val pausedAt = clock.now.toEpochMilli()
+        val backup = UserState(onboarded = true).withMode(ReadingMode.SameTempo(LocalDate.of(2026, 10, 1))).copy(pausedAt = pausedAt)
+        clock.now = clock.now.plus(Duration.ofDays(200))
+        repo.restore(backup)
+        assertEquals(pausedAt, repo.state.first().pausedAt)
+        repo.resume()
+        assertEquals(ReadingMode.SameTempo(LocalDate.of(2026, 10, 1).plusDays(200)), repo.state.first().readingMode)
     }
 
     @Test

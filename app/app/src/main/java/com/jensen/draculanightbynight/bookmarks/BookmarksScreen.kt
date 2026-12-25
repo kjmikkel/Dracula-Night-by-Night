@@ -146,7 +146,7 @@ private fun SortOption(label: String, selected: Boolean, onSelect: () -> Unit) {
 @Composable
 private fun BookmarkRowItem(row: BookmarkRow, showMade: Boolean, onOpen: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
     val r = row.row
-    val arrives = row.arrivesAt?.format(Dates.WEEKDAY_TIME)
+    val arrives = arrivalNote(row)
     // Locked rows are marked by a lighter background and a lock, never by fainter text.
     Row(
         modifier.fillMaxWidth()
@@ -169,7 +169,7 @@ private fun BookmarkRowItem(row: BookmarkRow, showMade: Boolean, onOpen: () -> U
             if (arrives != null) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     Icon(painterResource(R.drawable.ic_lock), contentDescription = null, Modifier.size(16.dp))
-                    Text("Arrives again $arrives", style = MaterialTheme.typography.bodySmall)
+                    Text(arrives.replaceFirstChar(Char::uppercase), style = MaterialTheme.typography.bodySmall)
                 }
             }
             if (showMade) {
@@ -187,13 +187,12 @@ private fun BookmarkRowItem(row: BookmarkRow, showMade: Boolean, onOpen: () -> U
 
 @Composable
 private fun ReadNowDialog(row: BookmarkRow, earlier: Int, onDismiss: () -> Unit, onConfirm: () -> Unit) {
-    val arrives = row.arrivesAt?.format(Dates.WEEKDAY_TIME).orEmpty()
     val also = when {
         earlier <= 0 -> ""
         earlier == 1 -> " Reading it now also makes 1 earlier entry readable"
         else -> " Reading it now also makes $earlier earlier entries readable"
     }
-    val text = "This entry arrives again $arrives." + if (also.isEmpty()) " Reading it now puts you ahead of real time." else "$also and puts you ahead of real time."
+    val text = "This entry ${arrivalNote(row).orEmpty()}." + if (also.isEmpty()) " Reading it now puts you ahead of real time." else "$also and puts you ahead of real time."
     AlertDialog(
         modifier = Modifier.focusRings(),
         onDismissRequest = onDismiss,

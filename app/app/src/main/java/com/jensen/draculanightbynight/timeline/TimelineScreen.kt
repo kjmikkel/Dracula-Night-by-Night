@@ -121,12 +121,15 @@ fun TimelineScreen(
                 Timeline(
                     state.timeline,
                     canSkip = state.mode != ReadingMode.Free,
+                    canPause = state.mode is ReadingMode.SameTempo,
                     onOpen = { id -> onOpen(id, state.timeline.filter.isActive) },
                     onClearFilter = viewModel::clearFilter,
                     // The first skip explains itself; once ahead, further skips need no confirmation.
                     onReadItNow = { if (state.timeline.skipAhead.isZero) confirmingSkip = true else viewModel.readItNow() },
                     onBackToRealTime = viewModel::backToRealTime,
                     onCarryOn = { carryingOn = true },
+                    onPause = viewModel::pause,
+                    onResume = viewModel::resume,
                     onStartOver = { startingOver = true },
                     onNotNow = viewModel::dismissSeasonPrompt,
                     selectedId = selectedId,
@@ -178,10 +181,13 @@ fun TimelineScreen(
 private fun Timeline(
     state: TimelineState,
     canSkip: Boolean,
+    canPause: Boolean,
     onOpen: (String) -> Unit,
     onReadItNow: () -> Unit,
     onBackToRealTime: () -> Unit,
     onCarryOn: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onStartOver: () -> Unit,
     onNotNow: () -> Unit,
     onClearFilter: () -> Unit,
@@ -253,7 +259,8 @@ private fun Timeline(
         if (large) AppTitle(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
         state.tonight?.let { if (shrink) TonightStrip(it, onOpen) else TonightCardView(it, onOpen, onCarryOn.takeIf { state.catchUp != null }) }
         if (!shrink && state.seasonPromptDue) SeasonCard(onStartOver, onNotNow)
-        if (!shrink && !state.skipAhead.isZero) AheadBanner(state, onBackToRealTime)
+        if (!shrink) state.pausedOn?.let { StateLine("Paused since ${it.format(Dates.DAY)}", "Resume", onResume) }
+        if (!shrink && !state.skipAhead.isZero) StateLine("Reading ${aheadLabel(state.skipAhead)} ahead", "Back to real time", onBackToRealTime)
         if (state.filter.isActive) FilteredLine(state, onClearFilter, oneLine = shrink)
         if (!shrink) Ornament()
     }
@@ -263,7 +270,7 @@ private fun Timeline(
     Column(modifier.fillMaxSize()) {
         // Shrinking and growing animate, so the list doesn't jump under the reader's finger.
         if (!cardsInList) Column(Modifier.animateContentSize()) { cards() }
-        TimelineList(state, listState, canSkip, selectedId, onOpen, onReadItNow, onStartOver, onClearFilter, header = cards.takeIf { cardsInList })
+        TimelineList(state, listState, canSkip, canPause, selectedId, onOpen, onReadItNow, onPause, onResume, onStartOver, onClearFilter, header = cards.takeIf { cardsInList })
     }
 }
 
@@ -361,9 +368,12 @@ private fun TimelineList(
     state: TimelineState,
     listState: LazyListState,
     canSkip: Boolean,
+    canPause: Boolean,
     selectedId: String?,
     onOpen: (String) -> Unit,
     onReadItNow: () -> Unit,
+    onPause: () -> Unit,
+    onResume: () -> Unit,
     onStartOver: () -> Unit,
     onClearFilter: () -> Unit,
     header: (@Composable () -> Unit)? = null,
@@ -400,7 +410,7 @@ private fun TimelineList(
             when {
                 state.finished && state.allRead -> EndCard(onStartOver)
                 state.finished -> if (canSkip) AllArrivedCard(state.unreadCount)
-                else -> NextCard(state, canSkip, onReadItNow)
+                else -> NextCard(state, canSkip, canPause, onReadItNow, onPause, onResume)
             }
         }
     }
@@ -456,14 +466,20 @@ private fun EntryRow(row: TimelineRow, selected: Boolean, onClick: () -> Unit) {
 private fun spokenMinutes(minutes: Int): String = if (minutes == 1) "1 minute to read" else "$minutes minutes to read"
 
 @Composable
-private fun NextCard(state: TimelineState, canSkip: Boolean, onReadItNow: () -> Unit) {
+private fun NextCard(state: TimelineState, canSkip: Boolean, canPause: Boolean, onReadItNow: () -> Unit, onPause: () -> Unit, onResume: () -> Unit) {
     val next = state.next ?: return
     Card(Modifier.fillMaxWidth().padding(16.dp)) {
         Column(Modifier.padding(16.dp)) {
             Text("Next", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
             Text("${next.authorName} · ${typeLabel(next.type)}", style = MaterialTheme.typography.titleMedium)
-            Text(next.unlocksAt.format(Dates.WEEKDAY_TIME), style = MaterialTheme.typography.bodyMedium)
-            if (canSkip) TextButton(onClick = onReadItNow) { Text("Read it now") }
+            val paused = state.pausedOn != null
+            // A paused story has no date to give: it moves on when the reader resumes.
+            Text(if (paused) "Paused: arrives after you resume" else next.unlocksAt.format(Dates.WEEKDAY_TIME), style = MaterialTheme.typography.bodyMedium)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (canSkip) TextButton(onClick = onReadItNow) { Text("Read it now") }
+                if (paused) TextButton(onClick = onResume) { Text("Resume") }
+                else if (canPause) TextButton(onClick = onPause) { Text("Pause the story") }
+            }
         }
     }
 }
@@ -523,14 +539,15 @@ private fun FilteredLine(state: TimelineState, onClear: () -> Unit, oneLine: Boo
     }
 }
 
+/** One line saying how the story departs from its own time, with the [action] that puts it back: the whole line is the button. */
 @Composable
-private fun AheadBanner(state: TimelineState, onBackToRealTime: () -> Unit) {
+private fun StateLine(text: String, action: String, onClick: () -> Unit) {
     Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onBackToRealTime)
+        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerHigh).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 16.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text("Reading ${aheadLabel(state.skipAhead)} ahead", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Text("Back to real time", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+        Text(text, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+        Text(action, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
     }
 }

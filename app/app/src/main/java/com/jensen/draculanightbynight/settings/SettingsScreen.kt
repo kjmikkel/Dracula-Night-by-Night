@@ -141,6 +141,11 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onAbout: ()
                         ) { viewModel.setTempoStart(s.today.plusDays(1)) }
                     }
                 }
+                if (s.pausedOn != null) {
+                    item { Setting("Resume the story", "Paused since ${s.pausedOn.format(Dates.DAY)}") { viewModel.resume() } }
+                } else if (s.canPause) {
+                    item { Setting("Pause the story", "Nothing new arrives until you resume") { viewModel.pause() } }
+                }
             }
             if (s.mode != ReadingMode.Free) {
                 item { Setting("Skip to a day", "Unlock every entry up to a day of the story") { dialog = Dialog.SKIP_DAY } }

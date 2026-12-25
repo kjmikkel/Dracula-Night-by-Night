@@ -79,14 +79,14 @@ fun arrivalHeading(arrivedAt: ZonedDateTime, now: ZonedDateTime): String {
 /**
  * The Tonight card, or null when nothing unread is waiting. Only entries the [filter] shows count. An entry left
  * partway comes first, as "Continue reading"; of several, the one opened last (#229). Otherwise one waiting entry is
- * named by when it arrived; several (or Read freely, where nothing "arrives") say "Read now" and open the oldest, so
- * the story is read in order.
+ * named by when it arrived; several (or Read freely, where nothing "arrives", or a paused story, where one fetched early
+ * would be named by the day of the pause) say "Read now" and open the oldest, so the story is read in order.
  */
 fun tonightCard(story: Story, user: UserState, settings: ReadingSettings, now: Instant, zone: ZoneId, filter: EntryFilter): TonightCard? {
     val unread = readingOrder(story, user, settings, now, zone, filter).filter { !user.progressOf(it.id).isRead }
     val started = unread.filter { user.progressOf(it.id).isStarted }.maxByOrNull { user.progressOf(it.id).readAtMillis ?: 0 }
     val first = started ?: unread.firstOrNull() ?: return null
-    val arrived = Arrivals.arrivesAt(first, settings, zone).takeIf { unread.size == 1 && settings.mode != ReadingMode.Free }
+    val arrived = Arrivals.arrivesAt(first, settings, zone).takeIf { unread.size == 1 && settings.mode != ReadingMode.Free && settings.heldAt == null }
     return TonightCard(
         heading = if (started != null) CONTINUE else arrived?.let { arrivalHeading(it.atZone(zone), now.atZone(zone)) } ?: READ_NOW,
         waiting = unread.size,

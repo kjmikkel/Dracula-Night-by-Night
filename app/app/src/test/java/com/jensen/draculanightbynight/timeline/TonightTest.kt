@@ -42,6 +42,14 @@ class TonightTest {
     }
 
     @Test
+    fun anEntryFetchedWhilePausedIsNotDatedToThePause() {
+        val held = tempo.copy(heldAt = Instant.parse("2026-10-15T15:00:00Z"), skipAhead = Duration.ofHours(19))
+        val c = card("2026-11-01T12:00:00Z", read("may03", "may04"), held)!!
+        assertEquals("may05", c.entryId)
+        assertEquals("Read now", c.heading)
+    }
+
+    @Test
     fun aSingleEntryLeftPartwayIsOfferedToContinueNotByWhenItArrived() {
         val others = TestStory.small.entries.map { it.id }.filter { it != "may04" }.associateWith { EntryProgress(readAtMillis = 1) }
         val c = card("2026-11-16T12:00:00Z", UserState(progress = others + left("may04")))!!

@@ -34,7 +34,8 @@ data class NotificationPlan(val arrivals: NotificationContent?, val seasonPrompt
  */
 fun planNotifications(story: Story, user: UserState, now: Instant, zone: ZoneId): NotificationPlan {
     val settings = user.settings
-    if (!user.notify || settings == null) return NotificationPlan(null, null)
+    // Paused: an alarm set before the pause may still fire, and must stay quiet.
+    if (!user.notify || settings == null || settings.heldAt != null) return NotificationPlan(null, null)
     val from = announceFrom(user, now) ?: now
     val arrived = Arrivals.between(story, user, settings, from, now, zone)
     val prompt = if (seasonPromptToNotify(user, now, zone)) {
