@@ -172,7 +172,8 @@ val cases: List<Case> = listOf(
         expect = Expectations(
             headings = timelineHeadings,
             words = listOf("Bistritz" to "Unread", "4 May.—I found" to "Bookmarked", "14:45" to "about"),
-            cardTag = "tonight-card",
+            // Read, and "Carry on from here": days of entries are waiting (#231).
+            cardTag = "tonight-card", cardButtons = 2,
         ),
     ) { Timeline(it) },
     Case(
@@ -212,6 +213,11 @@ val cases: List<Case> = listOf(
     Case(
         "read-it-now", setOf("TimelineScreen"), ready = "Read it now?",
         open = { tap("Read it now") },
+    ) { Timeline(it) },
+    // Several days missed: the dialog that moves the story to today (#231).
+    Case(
+        "carry-on", setOf("CarryOnDialog"), ready = "Carry on from here?",
+        open = { tap("Carry on from here") },
     ) { Timeline(it) },
     Case(
         "filter-sheet", setOf("FilterSheet"), ready = "Voices",

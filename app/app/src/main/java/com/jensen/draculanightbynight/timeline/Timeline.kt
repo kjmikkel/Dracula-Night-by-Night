@@ -5,10 +5,12 @@ import com.jensen.draculanightbynight.content.DocumentType
 import com.jensen.draculanightbynight.content.Entry
 import com.jensen.draculanightbynight.content.Story
 import com.jensen.draculanightbynight.domain.Arrivals
+import com.jensen.draculanightbynight.domain.CatchUp
 import com.jensen.draculanightbynight.domain.EntryFilter
 import com.jensen.draculanightbynight.domain.ReadingSettings
 import com.jensen.draculanightbynight.domain.SeasonPrompt
 import com.jensen.draculanightbynight.domain.Voice
+import com.jensen.draculanightbynight.domain.catchUp
 import com.jensen.draculanightbynight.domain.metVoices
 import com.jensen.draculanightbynight.domain.readingOrder
 import com.jensen.draculanightbynight.domain.isReadable
@@ -60,6 +62,8 @@ data class TimelineState(
     val unreadCount: Int = 0,
     /** The voices the filter sheet offers: only those the reader has met (#220). */
     val voices: List<Voice> = listOf(Voice.OTHERS),
+    /** Several days were missed In the same tempo: the Tonight card offers to move the story to today (#231). */
+    val catchUp: CatchUp? = null,
 ) {
     /** Every entry has been read: the only time the end card says so (#189). */
     val allRead: Boolean get() = unreadCount == 0
@@ -118,6 +122,7 @@ fun buildTimeline(
         tonight = tonightCard(story, user, settings, now, zone, filter),
         unreadCount = story.entries.count { !user.progressOf(it.id).isRead },
         voices = metVoices(story, user),
+        catchUp = catchUp(story, user, settings, now, zone),
     )
 }
 

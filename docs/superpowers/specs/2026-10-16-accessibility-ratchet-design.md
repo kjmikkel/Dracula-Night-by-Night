@@ -72,7 +72,7 @@ Each rule has a short id used in the baseline file.
 | `double-label` | No clickable has a content description *and* merged visible text, so nothing is read twice | #116 |
 | `toggle-state` | Controls that switch something on and off expose a toggle or state description (the reader bookmark included) | #117 |
 | `clipped` | At font scale 2.0 with Extra large text, no text or icon node is clipped by its parent or the window | #118 |
-| `card-stops` | The Tonight card is a heading plus one merged stop plus its button | #119 |
+| `card-stops` | The Tonight card is a heading plus one merged stop plus its button; two buttons while it offers "Carry on from here" (#231) | #119 |
 | `words` | Unread, Bookmarked, Locked and estimated ("about …") states are in the row's spoken label, not only in shape, colour or italics | #120 |
 | `group` | Single-choice option sets are a `selectableGroup` | #121 |
 | `keyboard-scroll` | In the reader, Page Down (and arrow down) moves the text | #114 |

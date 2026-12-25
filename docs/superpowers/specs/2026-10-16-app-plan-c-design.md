@@ -115,6 +115,17 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
 - Uses the app clock (`ShiftableClock`), so time travel moves it; dates and weekdays in English (`Dates`).
 - Accessibility: heading marked as a heading; the Read button says "Read <author>, <type>".
 
+## Carry on from here (#231)
+
+- In the same tempo, once entries from three story days are waiting, the Tonight card also offers "Carry on from here".
+  It moves the start date so the next entry the reader hasn't opened falls on today, and the others follow.
+- A dialog first says when that entry arrives, how many entries lock again, and that opened ones stay open.
+- It counts from the last entry opened (in story order), so one left out long ago doesn't pull the story back to it.
+  Those left out stay readable.
+- Entries reached by skipping ahead were not missed: only what has arrived in real time counts. Carrying on ends the skip.
+- On the actual days has no such offer: its dates are the real ones. There is no pause for a holiday; coming back and
+  carrying on does the same.
+
 ## Selecting text (#232)
 
 - A long press in the reader selects a word; the handles and Android's own toolbar do the rest (copy, translate, look
