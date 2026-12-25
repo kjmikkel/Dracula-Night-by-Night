@@ -1,6 +1,5 @@
 package com.jensen.draculanightbynight.ui
 
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.runtime.rememberCoroutineScope
@@ -17,8 +16,9 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
 
 /**
- * Lets a keyboard reader take focus in a list and scroll it (#114): arrows by a line, Page Up/Down and Space by most
- * of a screen, Home and End to either end. At the end a key is left alone, so it moves focus on as usual.
+ * Lets a keyboard reader scroll a list (#114) while something inside this has focus: arrows by a line, Page Up/Down and
+ * Space by most of a screen, Home and End to either end. At the end a key is left alone, so it moves focus on as usual.
+ * It takes no focus itself; the list, or something round it, does.
  */
 fun Modifier.keyboardScroll(state: LazyListState): Modifier = composed {
     val scope = rememberCoroutineScope()
@@ -49,7 +49,6 @@ fun Modifier.keyboardScroll(state: LazyListState): Modifier = composed {
             scope.launch { state.animateScrollBy(by) }
             true
         }
-        .focusable()
 }
 
 /** About a line of reading text. */

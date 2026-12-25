@@ -32,6 +32,8 @@ data class ReaderState(
     val startOffset: Int,
     /** The share of the block to open at, in thousandths of its height; null for a place saved only in pixels. */
     val startPermille: Int? = null,
+    /** Set while the reader has been asked to open at a place of its own (a search result), not where it was left. */
+    val asked: OpenPlace? = null,
     val bookmarked: Boolean,
     /** The reader's choices for what repeats the header (#177); [skipRepeatedDates] null follows TalkBack. */
     val hidePartiesLine: Boolean = false,
@@ -58,6 +60,14 @@ fun readerFor(story: Story, user: UserState, entry: Entry): ReaderState {
         hidePartiesLine = user.hidePartiesLine,
         skipRepeatedDates = user.skipRepeatedDates,
     )
+}
+
+/** The reader opening at [place] instead of where it was left; null changes nothing. */
+fun ReaderState.openingAt(place: OpenPlace?): ReaderState {
+    if (place == null) return this
+    val block = place.block.coerceIn(0, (entry.body.size - 1).coerceAtLeast(0))
+    // One pixel in is enough to mean "in the block" rather than at the header above it ([listPosition]).
+    return copy(startBlock = block, startOffset = if (place.permille > 0) 1 else 0, startPermille = place.permille, asked = place)
 }
 
 /** A newspaper header as its masthead (first non-blank line) and the headline under it, if any. */

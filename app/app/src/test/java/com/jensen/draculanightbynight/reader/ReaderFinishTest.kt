@@ -56,7 +56,8 @@ class ReaderFinishTest {
             }
         }
         compose.waitUntil(30_000) { compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(10_000) { progress(id).readAtMillis != null }
+        // Opening is recorded from the main thread, so let that work between looks at the save.
+        compose.waitUntil(10_000) { compose.waitForIdle(); progress(id).readAtMillis != null }
         settle()
     }
 
@@ -76,7 +77,7 @@ class ReaderFinishTest {
         swipeText()
         settle()
         assertFalse("partway", progress(LONG).isRead)
-        compose.waitUntil("its place is saved, so it counts as left partway", 10_000) { progress(LONG).isStarted }
+        compose.waitUntil("its place is saved, so it counts as left partway", 10_000) { compose.waitForIdle(); progress(LONG).isStarted }
         var swipes = 0
         while (!progress(LONG).isRead && swipes++ < 80) {
             swipeText()

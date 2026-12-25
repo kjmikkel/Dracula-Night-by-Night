@@ -36,6 +36,23 @@ class WhosWhoViewTest {
     }
 
     @Test
+    fun anEntryOnlyOpenedAddsNothing() {
+        // Not a person, and for someone already met not a line, a name or a move to another group either (#236).
+        val opened = EntryProgress(readAtMillis = 1, unfinished = true)
+        assertEquals(emptyList<ShownGroup>(), visibleWhosWho(whosWho, mapOf("a" to opened), null))
+        val before = visibleWhosWho(whosWho, read("a"), null)
+        assertEquals(before, visibleWhosWho(whosWho, read("a") + ("b" to opened) + ("c" to opened), null))
+    }
+
+    @Test
+    fun aLineIsNewWhenItsEntryWasFinishedAfterTheLastVisit() {
+        // Opened, then a look at the who's who, then read to its end.
+        val finished = mapOf("a" to EntryProgress(readAtMillis = 50, finishedAtMillis = 150))
+        assertTrue(visibleWhosWho(whosWho, finished, seenAtMillis = 100).single().people.single().hasNew)
+        assertFalse(visibleWhosWho(whosWho, finished, seenAtMillis = 200).single().people.single().hasNew)
+    }
+
+    @Test
     fun eachLineChecksOnlyItsOwnEntry() {
         val shown = visibleWhosWho(whosWho, read("b"), null)
         assertEquals(listOf("lucy"), shown.map { it.id })

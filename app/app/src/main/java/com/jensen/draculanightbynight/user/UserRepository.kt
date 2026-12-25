@@ -55,9 +55,14 @@ class UserRepository(private val store: DataStore<UserState>, private val time: 
         store.updateData { s -> s.updateProgress(id) { p -> if (p.readAtMillis != null) p else p.copy(readAtMillis = time.millis(), unfinished = true) } }
     }
 
-    /** Records that an entry has been read to its end; the time it was first opened is kept. */
+    /** Records that an entry has been read to its end; when it was first opened is kept. Reading it again changes nothing. */
     suspend fun markRead(id: String) {
-        store.updateData { s -> s.updateProgress(id) { p -> p.copy(readAtMillis = p.readAtMillis ?: time.millis(), unfinished = false) } }
+        store.updateData { s ->
+            s.updateProgress(id) { p ->
+                val now = time.millis()
+                if (p.isRead) p else p.copy(readAtMillis = p.readAtMillis ?: now, unfinished = false, finishedAtMillis = now)
+            }
+        }
     }
 
     suspend fun savePosition(id: String, blockIndex: Int, blockOffset: Int, blockPermille: Int? = null) {

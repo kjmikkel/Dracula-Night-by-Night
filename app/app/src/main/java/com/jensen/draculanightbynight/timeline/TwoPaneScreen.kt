@@ -30,6 +30,7 @@ fun TwoPaneScreen(
     onBookmarks: () -> Unit,
     onSettings: () -> Unit,
     onWhosWho: (authorId: String) -> Unit = {},
+    onSearch: () -> Unit = {},
 ) {
     // Keeps the hidden timeline's list position and opening anchor for when it shows again.
     val saveable = rememberSaveableStateHolder()
@@ -39,7 +40,7 @@ fun TwoPaneScreen(
         if (reader == null || !timelineHidden) {
             saveable.SaveableStateProvider("timeline") {
                 TimelineScreen(
-                    timeline, onOpen, onBookmarks, onSettings,
+                    timeline, onOpen, onBookmarks, onSettings, onSearch,
                     selectedId = selectedId,
                     modifier = if (reader != null) Modifier.width(TIMELINE_PANE_WIDTH) else Modifier.weight(1f),
                 )

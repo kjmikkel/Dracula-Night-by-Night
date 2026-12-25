@@ -16,9 +16,11 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasScrollToIndexAction
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isHeading
@@ -29,6 +31,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -461,6 +464,43 @@ class TwoPaneNavigationTest {
         assertFullTimeline()
     }
 
+    /** Types [words] in Search, opened from the timeline, and opens the only result. */
+    private fun findAndOpen(words: String) {
+        compose.onNodeWithContentDescription("Search").performClick()
+        compose.waitForIdle()
+        assertEquals("search", nav.currentDestination?.route)
+        compose.onNode(hasSetTextAction()).performTextInput(words)
+        waitFor(hasText("1 place in 1 entry"))
+        compose.onNode(hasText(words, substring = true) and hasClickAction() and !hasSetTextAction()).performClick()
+        compose.waitForIdle()
+    }
+
+    private val entryText = SemanticsMatcher.keyIsDefined(SemanticsProperties.VerticalScrollAxisRange) and
+        hasAnyDescendant(hasText("separated two atmospheres", substring = true))
+
+    @Test fun aSearchResultOnAPhoneOpensTheReaderThereAndBackReturnsToTheResults() {
+        show(400, 800)
+        findAndOpen("two atmospheres")
+        waitFor(entryText)
+        assertEquals(FOUND, nav.currentBackStackEntry?.arguments?.getString("id"))
+        back()
+        assertEquals("search", nav.currentDestination?.route)
+        waitFor(hasText("1 place in 1 entry"))
+        back()
+        assertFullTimeline()
+    }
+
+    @Test fun aSearchResultWhileWideOpensInTheSplit() {
+        show()
+        // Already open beside the timeline, at its top: the result moves it.
+        open(FOUND)
+        compose.onNode(entryText).assertDoesNotExist()
+        findAndOpen("two atmospheres")
+        assertSplitOn(FOUND)
+        waitFor(entryText)
+        assertEquals("timeline", nav.currentDestination?.route)
+    }
+
     @Test fun aNotificationOverBookmarksOpensTheSplit() {
         show()
         val x = ids.first()
@@ -523,5 +563,8 @@ class TwoPaneNavigationTest {
 
         /** Times Next is pressed in [showingTheTimelineAgainScrollsToTheHighlightedRow]. */
         const val STEPS = 6
+
+        /** Jonathan's 5 May: the drive to the castle, its seventh paragraph some 2,600 characters long. */
+        const val FOUND = "1893-05-05-jonathan_harker-01"
     }
 }

@@ -28,6 +28,14 @@ jobs:
           # the default also asks for the legacy "tools" package, which the SDK repository no longer has
           packages: platform-tools platforms;android-37.0 build-tools;36.0.0
       - uses: gradle/actions/setup-gradle@v4
+      # Robolectric downloads Android (about 200 MB) while the tests run, outside Gradle, so setup-gradle doesn't keep it.
+      # Maven Central sometimes refuses that download, and then every Robolectric test fails.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.m2/repository/org/robolectric
+          # Robolectric's version and the app's target SDK decide which Android it is.
+          key: robolectric-${{ hashFiles('app/gradle/libs.versions.toml', 'app/app/build.gradle.kts') }}
+          restore-keys: robolectric-
       - run: ./gradlew :app:testDebugUnitTest :app:assembleDebug --console=plain
       # buildSrc is a separate build, so its tests (release signing settings) run on their own.
       - run: ./gradlew -p buildSrc test --console=plain

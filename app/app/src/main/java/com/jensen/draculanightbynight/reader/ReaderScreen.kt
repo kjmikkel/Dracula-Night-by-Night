@@ -3,6 +3,8 @@ package com.jensen.draculanightbynight.reader
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.jensen.draculanightbynight.ui.keyboardScroll
 import com.jensen.draculanightbynight.ui.largeText
@@ -22,12 +24,21 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -42,6 +53,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,6 +100,8 @@ import kotlinx.coroutines.launch
 
 private const val SAVE_DEBOUNCE_MILLIS = 500L
 private val NEWSPAPER_COLUMN = 520.dp
+/** The follow switch's filter side against its "All" side at large text. */
+private const val FILTER_SHARE = 2.2f
 /** How far below the screen an entry may still go on and count as read to the end: the gap under its last line. */
 private val END_SLACK = 24.dp
 /**
@@ -226,11 +240,19 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
                     Body(shown, viewModel, authorLine = large, current = shown.entry.id == reader.entry.id)
                 }
             }
+            // At large text the switch has a line of its own: between the arrows even "Telegrams" is cut off (#223).
+            if (large) {
+                ready.pager.filterLabel?.let {
+                    Box(Modifier.fillMaxWidth().background(BottomAppBarDefaults.containerColor).padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                        FollowSwitch(it, ready.pager.following, wide = true, viewModel::follow)
+                    }
+                }
+            }
             BottomAppBar {
                 val page = pagerState.currentPage
                 val order = ready.pager.filterLabel?.takeIf { ready.pager.following == Following.FILTER }
                     ?.let { if ('+' in it) "filtered" else it }
-                // At large text the buttons shrink to arrows (still labelled for TalkBack) so the switch fits.
+                // At large text the buttons shrink to arrows (still labelled for TalkBack), so nothing in the bar is cut off.
                 val compact = large
                 TextButton(
                     onClick = { scope.launch { pagerState.animateScrollToPage(page - 1) } },
@@ -238,7 +260,7 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
                     modifier = Modifier.semantics { contentDescription = order?.let { "Previous $it entry" } ?: "Previous entry in the story" },
                 ) { Text(if (compact) "‹" else "‹ Previous", Modifier.notSpoken()) }
                 Box(Modifier.weight(1f), Alignment.Center) {
-                    ready.pager.filterLabel?.let { FollowSwitch(it, ready.pager.following, viewModel::follow) }
+                    if (!compact) ready.pager.filterLabel?.let { FollowSwitch(it, ready.pager.following, wide = false, viewModel::follow) }
                 }
                 TextButton(
                     onClick = { scope.launch { pagerState.animateScrollToPage(page + 1) } },
@@ -250,16 +272,21 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
     }
 }
 
-/** [filter | All]: which order Previous, Next and swipe follow. */
+/** [filter | All]: which order Previous, Next and swipe follow. [wide] on a line of its own, at large text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FollowSwitch(filterLabel: String, following: Following, onFollow: (Following) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.semantics { contentDescription = "Previous and Next follow" }) {
+private fun FollowSwitch(filterLabel: String, following: Following, wide: Boolean, onFollow: (Following) -> Unit) {
+    SingleChoiceSegmentedButtonRow((if (wide) Modifier.fillMaxWidth() else Modifier).semantics { contentDescription = "Previous and Next follow" }) {
         SegmentedButton(
             selected = following == Following.FILTER,
             onClick = { onFollow(Following.FILTER) },
             shape = SegmentedButtonDefaults.itemShape(0, 2),
-        ) { Text(filterLabel, Modifier.widthIn(max = 120.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+            // The label is longer than "All", so it gets most of the line, and wraps rather than being cut off.
+            modifier = if (wide) Modifier.weight(FILTER_SHARE) else Modifier,
+        ) {
+            if (wide) Text(filterLabel)
+            else Text(filterLabel, Modifier.widthIn(max = 120.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
         SegmentedButton(
             selected = following == Following.ALL,
             onClick = { onFollow(Following.ALL) },
@@ -275,14 +302,17 @@ private fun Body(reader: ReaderState, viewModel: ReaderViewModel, authorLine: Bo
     val listState = rememberLazyListState(startItem, startOffset)
     // The pixel offset is only a first guess: the block may be taller or shorter now (text size, font, screen). Once it
     // is laid out, move to the same share of it, and only then save, so the guess never overwrites the place (#200).
-    var placed by remember(reader.entry.id) { mutableStateOf(reader.startPermille == null || startItem == 0) }
-    LaunchedEffect(reader.entry.id) {
+    var placed by remember(reader.entry.id) { mutableStateOf(reader.asked == null && (reader.startPermille == null || startItem == 0)) }
+    LaunchedEffect(reader.entry.id, reader.asked) {
+        // Asked for a place of its own (a search result), even in an entry already open (#201).
+        if (reader.asked != null) placed = false
         if (placed) return@LaunchedEffect
         val permille = reader.startPermille ?: 0
         listState.scrollToItem(startItem)
         val height = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == startItem }?.size ?: 0
         listState.scrollToItem(startItem, offsetInto(height, permille))
         placed = true
+        if (reader.asked != null) viewModel.onPlaced()
     }
     fun save() {
         if (!placed) return
@@ -321,19 +351,53 @@ private fun Body(reader: ReaderState, viewModel: ReaderViewModel, authorLine: Bo
     // A skipped block stays as an empty item, so saved positions keep their blocks.
     val skip = reader.skipRepeatedDates ?: talkBackOn()
     val body = if (skip) reader.entry.body.map { it.withoutRepeat() } else reader.entry.body
-    // The text takes keyboard focus and scrolls with the arrow and page keys (#114).
-    LazyColumn(Modifier.fillMaxSize().keyboardScroll(listState).wrapContentWidth().then(column).padding(horizontal = 20.dp), state = listState) {
-        // One item with the header, so saved positions (item 0 is the header) mean the same at any text size.
-        item {
-            Column {
-                if (authorLine) Text(reader.authorName, Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                Header(reader)
+    // A long press selects words to copy, translate or look up (#232). The text takes keyboard focus, and scrolls with
+    // the arrow and page keys (#114).
+    SelectableText(Modifier.keyboardScroll(listState)) {
+        LazyColumn(Modifier.fillMaxSize().focusable().wrapContentWidth().then(column).padding(horizontal = 20.dp), state = listState) {
+            // One item with the header, so saved positions (item 0 is the header) mean the same at any text size.
+            item {
+                Column {
+                    if (authorLine) Text(reader.authorName, Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Header(reader)
+                }
+            }
+            itemsIndexed(body) { i, block ->
+                BlockText(block, atEdge = i == 0 || i == body.lastIndex, indent = indentsFirstLine(body, i), closeBelow = indentsFirstLine(body, i + 1))
             }
         }
-        itemsIndexed(body) { i, block ->
-            BlockText(block, atEdge = i == 0 || i == body.lastIndex, indent = indentsFirstLine(body, i), closeBelow = indentsFirstLine(body, i + 1))
+    }
+}
+
+/**
+ * Text to select from by long press (#232), without what a plain SelectionContainer does to a page one scrolls:
+ * - It takes two quick swipes from the same spot for a double tap, and selects a word instead of scrolling on. Here no
+ *   two taps are ever quick enough.
+ * - It takes focus itself, with nothing to show for it, so Tab would stop there before reaching the text (#114). Here
+ *   only a press lets it, which is when selecting needs it.
+ */
+@Composable
+private fun SelectableText(modifier: Modifier, text: @Composable () -> Unit) {
+    val config = LocalViewConfiguration.current
+    val longPressOnly = remember(config) {
+        object : ViewConfiguration by config {
+            override val doubleTapTimeoutMillis = 0L
         }
     }
+    var pressed by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val focusByPress = Modifier
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                pressed = true
+                do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+                pressed = false
+            }
+        }
+        .focusProperties { canFocus = pressed || focused }
+        .onFocusChanged { focused = it.isFocused }
+    CompositionLocalProvider(LocalViewConfiguration provides longPressOnly) { SelectionContainer(modifier.then(focusByPress), text) }
 }
 
 @Composable

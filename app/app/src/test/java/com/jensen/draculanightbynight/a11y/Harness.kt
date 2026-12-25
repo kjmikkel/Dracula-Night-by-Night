@@ -18,6 +18,9 @@ import com.jensen.draculanightbynight.ui.DraculaTheme
 import com.jensen.draculanightbynight.user.ReadingFont
 import com.jensen.draculanightbynight.user.TextSize
 import com.jensen.draculanightbynight.user.ThemeChoice
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import java.time.Instant
 
 /**
@@ -73,12 +76,20 @@ fun ComposeContentTestRule.showInLook(
 /**
  * A fresh app over its own, empty files, its clock at [FIXED_NOW]. Each gets its own folder: DataStore refuses two
  * live stores on one file, and Robolectric reuses the files folder between the cases of a parameterized test.
+ * [saved] is what the save file holds before the app starts: text that isn't a save stands for a damaged one.
  */
-fun testApp(): AppContainer {
+fun testApp(saved: String? = null): AppContainer {
     val context = ApplicationProvider.getApplicationContext<android.content.Context>()
     val files = java.nio.file.Files.createTempDirectory("a11y-app").toFile().apply { deleteOnExit() }
+    saved?.let { java.io.File(files, "user_state.json").writeText(it) }
     val own = object : android.content.ContextWrapper(context) {
         override fun getFilesDir(): java.io.File = files
     }
-    return AppContainer(own).also { it.clock.travelTo(FIXED_NOW) }
+    val app = AppContainer(own).also { it.clock.travelTo(FIXED_NOW) }
+    // Starting saves the notification baseline. DataStore deletes the old file before moving the new one in, so a screen
+    // that begins to read just then gets the defaults, with no lost save, and keeps them: wait until it's saved.
+    if (saved != null) runBlocking {
+        while (app.users.state.first().lastNotifiedAt == null) delay(10)
+    }
+    return app
 }

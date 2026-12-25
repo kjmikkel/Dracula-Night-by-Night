@@ -39,6 +39,7 @@ fun lockedNote(arrivesAt: ZonedDateTime?): String? = arrivesAt?.let { "It arrive
  * @param appScope outlives the screen, for saves made as it closes.
  * @param filtered opened from a filtered timeline: Previous, Next and swipe follow the filter until switched to All.
  * @param followingAll opened already switched to All, e.g. when the split view hands its reader over.
+ * @param startPlace where to open the entry (a search result); null opens it where it was left.
  */
 class ReaderViewModel(
     stories: StoryRepository,
@@ -49,6 +50,7 @@ class ReaderViewModel(
     filtered: Boolean,
     private val saved: SavedStateHandle,
     followingAll: Boolean = false,
+    startPlace: OpenPlace? = null,
 ) : ViewModel() {
     // Kept in the saved state, so a reader whose app Android killed comes back to the page they were on.
     private val current = saved.getStateFlow(KEY_CURRENT, startId)
@@ -57,17 +59,23 @@ class ReaderViewModel(
     // In the saved state, not a constructor value read once, so that open() can change it.
     private val switchable = saved.getStateFlow(KEY_SWITCHABLE, filtered)
 
+    // The entry asked for with a place to open it at, until the reader is there; empty for none.
+    private val asked = saved.getStateFlow(KEY_ASKED, startPlace?.let { OpenEntry(startId, filtered, place = it).encode() }.orEmpty())
+
     /** The entry the pager rests on. */
     val currentId: StateFlow<String> = current
 
     val state: StateFlow<ReaderUi> =
-        combine(flow { emit(stories.story()) }, users.state, ticks, current, combine(following, switchable, ::Pair)) { story, user, now, id, (followName, canSwitch) ->
+        combine(flow { emit(stories.story()) }, users.state, ticks, current, combine(following, switchable, asked, ::Triple)) { story, user, now, id, (followName, canSwitch, askedFor) ->
             val follows = Following.valueOf(followName)
             val settings = user.settings ?: return@combine ReaderUi.Loading
             val pager = buildPager(story, user, settings, now.toInstant(), now.zone, id, follows, switchable = canSwitch)
                 ?: return@combine ReaderUi.Locked(story.entry(id)?.let { Arrivals.arrivesAt(it, settings, now.zone) }?.atZone(now.zone))
             val window = pager.pages.subList((pager.index - NEIGHBOURS).coerceAtLeast(0), (pager.index + NEIGHBOURS + 1).coerceAtMost(pager.pages.size))
-            ReaderUi.Ready(pager, window.mapNotNull { story.entry(it) }.associate { it.id to readerFor(story, user, it) })
+            val request = askedFor.takeIf { it.isNotEmpty() }?.let(::decodeOpenEntry)
+            ReaderUi.Ready(pager, window.mapNotNull { story.entry(it) }.associate {
+                it.id to readerFor(story, user, it).openingAt(request?.takeIf { asked -> asked.id == it.id }?.place)
+            })
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderUi.Loading)
 
     /** A page the reader has come to rest on: it becomes current and counts as opened (pages dragged past do not). */
@@ -81,6 +89,11 @@ class ReaderViewModel(
         viewModelScope.launch { users.markRead(id) }
     }
 
+    /** The reader is at the place it was asked to open at: from here on it is where the reader takes it. */
+    fun onPlaced() {
+        saved[KEY_ASKED] = ""
+    }
+
     /**
      * Moves the reader to the entry a timeline tap asked for. A request whose [OpenEntry.seq] was already applied
      * is ignored, so running it again after a rotation does not undo the swipes made since.
@@ -88,6 +101,7 @@ class ReaderViewModel(
     fun open(request: OpenEntry) {
         if (saved.get<Long>(KEY_REQUEST) == request.seq) return
         saved[KEY_REQUEST] = request.seq
+        saved[KEY_ASKED] = if (request.place != null) request.encode() else ""
         saved[KEY_CURRENT] = request.id
         saved[KEY_SWITCHABLE] = request.filtered
         saved[KEY_FOLLOWING] = (if (request.filtered && !request.followingAll) Following.FILTER else Following.ALL).name
@@ -98,6 +112,7 @@ class ReaderViewModel(
         id = current.value,
         filtered = switchable.value,
         followingAll = Following.valueOf(following.value) == Following.ALL,
+        place = asked.value.takeIf { it.isNotEmpty() }?.let(::decodeOpenEntry)?.takeIf { it.id == current.value }?.place,
     )
 
     /** The switch: keeps the current entry and rebuilds the order around it. */
@@ -129,6 +144,7 @@ class ReaderViewModel(
         const val KEY_FOLLOWING = "following"
         const val KEY_SWITCHABLE = "switchable"
         const val KEY_REQUEST = "request"
+        const val KEY_ASKED = "asked"
 
         /** Pages either side of the current one that the pager may show while it is dragged. */
         const val NEIGHBOURS = 2

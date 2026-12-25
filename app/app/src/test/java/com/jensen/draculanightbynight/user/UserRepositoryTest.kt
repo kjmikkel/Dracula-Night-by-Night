@@ -116,6 +116,27 @@ class UserRepositoryTest {
     }
 
     @Test
+    fun theTimeAnEntryWasFinishedIsKept() = runTest {
+        val repo = repository()
+        repo.markOpened("a")
+        assertNull(repo.state.first().progressOf("a").finishedAtMillis)
+        clock.now = Instant.parse("2026-10-15T09:00:00Z")
+        repo.markRead("a")
+        clock.now = Instant.parse("2026-10-16T09:00:00Z")
+        repo.markRead("a") // its end is on screen again
+        assertEquals(Instant.parse("2026-10-15T09:00:00Z").toEpochMilli(), repo.state.first().progressOf("a").finishedAtMillis)
+    }
+
+    @Test
+    fun anEntryReadBeforeFinishingWasTimedStaysUntimed() = runTest {
+        // Reaching its end again must not make its who's who lines new.
+        val repo = repository()
+        repo.restore(UserState(progress = mapOf("a" to EntryProgress(readAtMillis = 5))))
+        repo.markRead("a")
+        assertEquals(EntryProgress(readAtMillis = 5), repo.state.first().progressOf("a"))
+    }
+
+    @Test
     fun reopeningAReadEntryKeepsItRead() = runTest {
         val repo = repository()
         repo.markRead("a")

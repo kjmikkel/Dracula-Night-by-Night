@@ -29,6 +29,12 @@ import java.time.Duration
  */
 data class CopyTarget(val uri: String, val name: String?, val savedAtMillis: Long?, val failed: Boolean = false)
 
+/** What came of opening a file to load: the reading in it, or why not, in words for the reader. */
+sealed interface OpenedBackup {
+    data class Reading(val state: UserState) : OpenedBackup
+    data class Refused(val why: String) : OpenedBackup
+}
+
 /**
  * Backup files (#205): saving one where the reader chooses, sharing one, loading one, and keeping one chosen file up
  * to date. Everything goes through Android's own file pickers and share sheet, so the app never goes online itself; a
@@ -68,6 +74,12 @@ class Backups(
 
     /** Writes the reader's state to [uri]; false if it could not be written. */
     suspend fun save(uri: Uri): Boolean = write(uri, encodeBackup(users.state.first()))
+
+    /** The reading in the file at [uri], for Settings and Welcome to load. */
+    suspend fun open(uri: Uri): OpenedBackup {
+        val text = read(uri) ?: return OpenedBackup.Refused("Couldn't read that file.")
+        return decodeBackup(text)?.let(OpenedBackup::Reading) ?: OpenedBackup.Refused("That file isn't a Dracula Night by Night backup.")
+    }
 
     /** The text of the file at [uri], or null if it could not be read. */
     suspend fun read(uri: Uri): String? = withContext(Dispatchers.IO) {
@@ -172,6 +184,9 @@ class Backups(
     companion object {
         /** What the pickers and the share sheet are told the file is. */
         const val MIME = "application/json"
+
+        /** What the load picker offers: a saved backup, also as cloud apps and mail attachments may label it. */
+        val LOAD_TYPES = arrayOf(MIME, "text/*", "application/octet-stream")
 
         /** The FileProvider's authority, after the package name (see the manifest). */
         const val AUTHORITY_SUFFIX = ".backups"

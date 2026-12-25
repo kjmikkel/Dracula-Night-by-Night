@@ -36,6 +36,8 @@ data class TonightCard(
     val preview: String,
     /** The entry was left partway: the card offers to carry on with it (#229). */
     val started: Boolean = false,
+    /** About how long the whole entry takes to read (#202). */
+    val minutes: Int = 1,
 )
 
 private enum class PartOfDay(val today: String, val yesterday: String, val word: String) {
@@ -93,5 +95,6 @@ fun tonightCard(story: Story, user: UserState, settings: ReadingSettings, now: I
         type = first.type,
         preview = first.preview,
         started = started != null,
+        minutes = first.readingMinutes,
     )
 }

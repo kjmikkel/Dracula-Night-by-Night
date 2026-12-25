@@ -101,7 +101,9 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
     Examples: at 02:00, an entry from 20:00 the evening before is "This Evening"; at 07:00, an entry from 22:00
     two calendar days back is the night of the day before yesterday, so "<weekday> night"; an entry arriving at
     02:00 is "Tonight" until 06:00 and "Last night" after.
-  - The card shows the author and document type and the first line, and a **Read** button that opens it.
+  - The card shows the author, document type, reading time and first line, and a **Read** button that opens it.
+    The reading time (#202, on timeline rows too) is the entry's words at 238 a minute, at least "1 min"; TalkBack
+    says "5 minutes to read".
 - **Several unread entries:** heading "Read now", a line "N entries waiting", and a **Read** button that opens
   the **oldest** unread matching entry; the pager then carries on in story order.
 - **An entry left partway** (#229; opened and scrolled, but its end not reached) comes before both: heading
@@ -112,6 +114,25 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
 - The boundaries 06/12/18/21 are constants in one place, easy to change.
 - Uses the app clock (`ShiftableClock`), so time travel moves it; dates and weekdays in English (`Dates`).
 - Accessibility: heading marked as a heading; the Read button says "Read <author>, <type>".
+
+## Selecting text (#232)
+
+- A long press in the reader selects a word; the handles and Android's own toolbar do the rest (copy, translate, look
+  up, read aloud).
+- Only a long press: a double tap would also turn two quick swipes from the same spot into a selection. Swiping between
+  entries and scrolling stay as they were, and Tab still goes from the top bar straight to the text.
+- A limit of Compose: a selection dragged past what is on screen may leave out paragraphs that have scrolled away.
+
+## Search (#201)
+
+- A magnifying glass in the timeline's top bar opens Search, ready to type in. With four buttons there the app's name
+  takes two lines on a phone.
+- It searches the text of the entries that can be read already (`isReadable`), never one still to come, and doesn't
+  hint that there are more. Case, curly quotes and extra spaces make no difference; it starts at two letters.
+- Results come while typing, in story order: each entry with every paragraph that has the words, shown among the text
+  round them. A line above says how many there are, and TalkBack reads it out as it changes.
+- A result opens the reader at the words, not only at their paragraph: some run to several screens. It opens in the
+  split view too, even when that entry is already open there. Back returns to the results on a phone.
 
 ## Icon (C8)
 

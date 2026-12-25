@@ -36,10 +36,11 @@ private val voiceByAuthor = mapOf(
 fun voiceOf(entry: Entry): Voice = voiceByAuthor[entry.author] ?: Voice.OTHERS
 
 /**
- * The voices the filter offers, in [Voice] order: those with an entry the reader has read, as in the who's who,
- * and Others always. A chip for a voice not met yet would tell a first-time reader who is still to come (#220).
+ * The voices the filter offers, in [Voice] order: those with an entry the reader has opened, and Others always. A
+ * chip for a voice not met yet would tell a first-time reader who is still to come (#220). The who's who waits until
+ * an entry has been read to its end (#236); a voice is met as soon as its entry opens under its name.
  */
 fun metVoices(story: Story, user: UserState): List<Voice> {
-    val read = story.entries.filter { user.progressOf(it.id).readAtMillis != null }.map(::voiceOf).toSet()
-    return Voice.entries.filter { it == Voice.OTHERS || it in read }
+    val opened = story.entries.filter { user.progressOf(it.id).readAtMillis != null }.map(::voiceOf).toSet()
+    return Voice.entries.filter { it == Voice.OTHERS || it in opened }
 }

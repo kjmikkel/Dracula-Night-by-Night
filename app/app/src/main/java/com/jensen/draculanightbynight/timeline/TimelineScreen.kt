@@ -62,6 +62,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -80,6 +81,7 @@ fun TimelineScreen(
     onOpen: (id: String, filtered: Boolean) -> Unit,
     onBookmarks: () -> Unit,
     onSettings: () -> Unit,
+    onSearch: () -> Unit = {},
     /** The entry open in the other pane; its row is highlighted and kept in view. Null on a phone. */
     selectedId: String? = null,
     modifier: Modifier = Modifier,
@@ -97,6 +99,7 @@ fun TimelineScreen(
                 // At large text the title wraps to three lines here; it moves to the top of the list instead (#151).
                 title = { if (!largeText()) AppTitle() },
                 actions = {
+                    IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = "Search") }
                     IconButton(onClick = { filtering = true }, enabled = ui is TimelineUi.Ready) {
                         val label = if (filter.isActive) "Filter, ${filter.activeCount} active" else "Filter"
                         BadgedBox(badge = { if (filter.isActive) Badge() }) { Icon(painterResource(R.drawable.ic_filter), contentDescription = label) }
@@ -251,7 +254,8 @@ private fun Timeline(
 
 @Composable
 private fun AppTitle(modifier: Modifier = Modifier) {
-    Text("Dracula Night by Night", modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    // On a phone the bar's four buttons leave it two lines, broken evenly: "Dracula Night / by Night".
+    Text("Dracula Night by Night", modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading))
 }
 
 /** Below this window height the pinned cards become the first item of the list. */
@@ -266,7 +270,8 @@ private fun TonightCardView(card: TonightCard, onOpen: (String) -> Unit) {
             // One TalkBack stop for the summary: heading, summary, Read.
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 if (card.waiting > 1) Text("${card.waiting} entries waiting", style = MaterialTheme.typography.bodyMedium)
-                Text("${card.authorName} · ${typeLabel(card.type)}", style = MaterialTheme.typography.labelLarge)
+                val what = "${card.authorName} · ${typeLabel(card.type)}"
+                Text("$what · ${card.minutes} min", Modifier.semantics { contentDescription = "$what · ${spokenMinutes(card.minutes)}" }, style = MaterialTheme.typography.labelLarge)
                 Text(card.preview, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
             ReadButton(card, onOpen, Modifier.padding(top = 8.dp))
@@ -402,7 +407,10 @@ private fun EntryRow(row: TimelineRow, selected: Boolean, onClick: () -> Unit) {
                     )
                 }
                 // Wraps rather than pushing the star off the edge at large text.
-                Text("${row.authorName} · ${typeLabel(row.type)}${row.place?.let { " · $it" } ?: ""}", Modifier.weight(1f, fill = false),
+                val what = "${row.authorName} · ${typeLabel(row.type)}"
+                val place = row.place?.let { " · $it" }.orEmpty()
+                Text("$what · ${row.minutes} min$place",
+                    Modifier.weight(1f, fill = false).semantics { contentDescription = "$what · ${spokenMinutes(row.minutes)}$place" },
                     style = MaterialTheme.typography.labelLarge, color = onSelected ?: Color.Unspecified)
                 if (row.bookmarked) Text("★", color = onSelected ?: MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { contentDescription = "Bookmarked" })
             }
@@ -411,6 +419,9 @@ private fun EntryRow(row: TimelineRow, selected: Boolean, onClick: () -> Unit) {
         }
     }
 }
+
+/** The reading time in words, for TalkBack: "min" on its own could be anything. */
+private fun spokenMinutes(minutes: Int): String = if (minutes == 1) "1 minute to read" else "$minutes minutes to read"
 
 @Composable
 private fun NextCard(state: TimelineState, canSkip: Boolean, onReadItNow: () -> Unit) {

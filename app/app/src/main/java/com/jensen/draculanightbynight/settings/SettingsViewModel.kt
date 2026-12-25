@@ -9,11 +9,11 @@ import com.jensen.draculanightbynight.domain.ReadingMode
 import com.jensen.draculanightbynight.domain.SkipAhead
 import com.jensen.draculanightbynight.domain.pickMode
 import com.jensen.draculanightbynight.user.CopyTarget
+import com.jensen.draculanightbynight.user.OpenedBackup
 import com.jensen.draculanightbynight.user.ReadingFont
 import com.jensen.draculanightbynight.user.TextSize
 import com.jensen.draculanightbynight.user.ThemeChoice
 import com.jensen.draculanightbynight.user.UserState
-import com.jensen.draculanightbynight.user.decodeBackup
 import com.jensen.draculanightbynight.user.hasProgress
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -97,9 +97,10 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     /** A file the reader picked to load: refused, loaded, or held for the replace question when there's progress here. */
     fun load(uri: Uri) = update {
-        val text = app.backups.read(uri) ?: return@update _messages.emit("Couldn't read that file.")
-        val backup = decodeBackup(text) ?: return@update _messages.emit("That file isn't a Dracula Night by Night backup.")
-        if (app.users.state.first().hasProgress) _pendingImport.value = backup else restore(backup)
+        when (val opened = app.backups.open(uri)) {
+            is OpenedBackup.Refused -> _messages.emit(opened.why)
+            is OpenedBackup.Reading -> if (app.users.state.first().hasProgress) _pendingImport.value = opened.state else restore(opened.state)
+        }
     }
 
     fun confirmImport() = update {
