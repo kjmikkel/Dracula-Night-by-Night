@@ -10,6 +10,7 @@ import com.jensen.draculanightbynight.domain.TimeSource
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,6 +20,8 @@ import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.time.Duration
@@ -53,8 +56,12 @@ class Backups(
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
     private val _target = MutableStateFlow(readTarget())
 
-    // keepCopy and the kept-copy collector can finish at once; each check-and-store happens whole under this, so the
-    // prefs and [target] never end up holding different writers' values, and a stopped copy is never stored again.
+    // Held while the kept file is written or changed. keepCopy and the kept-copy collector would otherwise write it at
+    // once, and a shorter text could end with the rest of a longer one.
+    private val writing = Mutex()
+
+    // stopCopy clears the target without waiting for [writing]; each check-and-store happens whole under this, so the
+    // prefs and [target] never end up holding different values, and a stopped copy is never stored again.
     private val lock = Any()
 
     /** The file kept up to date, or null when none is. */
@@ -64,7 +71,7 @@ class Backups(
         scope.launch {
             // After a save that could not be read, the copy may be all that is left: leave it alone (see saveLost).
             users.state.filter { !it.saveLost }.map(::encodeBackup).distinctUntilChanged().debounce(copyDelay.toMillis()).collect { text ->
-                _target.value?.let { updateCopy(it, text) }
+                writing.withLock { _target.value?.let { updateCopy(it, text) } }
             }
         }
     }
@@ -107,7 +114,7 @@ class Backups(
     }
 
     /** Keeps [uri] (a file the reader just created) up to date from now on, starting with a copy now. */
-    suspend fun keepCopy(uri: Uri) {
+    suspend fun keepCopy(uri: Uri) = writing.withLock {
         val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
         // Without a lasting grant the copy would stop working at the next restart; a provider may not offer one.
         runCatching { context.contentResolver.takePersistableUriPermission(uri, flags) }
@@ -119,12 +126,23 @@ class Backups(
         updateCopy(target, encodeBackup(users.state.first()))
     }
 
-    /** No longer keeps a copy; the file itself stays where it is. */
-    fun stopCopy() {
-        _target.value?.let(::release)
+    /**
+     * No longer keeps a copy; the file itself stays where it is. [target] is cleared at once. A write under way is
+     * finished first, so the file is left whole; after this returns nothing more is written.
+     */
+    suspend fun stopCopy() {
+        val stopped = _target.value ?: return
         storeTarget(null)
+        // Also when the reader leaves Settings meanwhile: the access has to be given back.
+        withContext(NonCancellable) {
+            writing.withLock {
+                // Not if the reader has chosen the same file again in the meantime.
+                if (_target.value?.uri != stopped.uri) release(stopped)
+            }
+        }
     }
 
+    /** Call with [writing] held. */
     private suspend fun updateCopy(target: CopyTarget, text: String) {
         val ok = write(Uri.parse(target.uri), text)
         // The reader may have stopped or chosen another file while this was writing.

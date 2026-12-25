@@ -123,7 +123,7 @@ class SettingsViewModel(private val app: AppContainer) : ViewModel() {
 
     fun keepCopy(uri: Uri) = update { app.backups.keepCopy(uri) }
 
-    fun stopCopy() = app.backups.stopCopy()
+    fun stopCopy() = update { app.backups.stopCopy() }
 
     fun message(text: String) {
         _messages.tryEmit(text)
