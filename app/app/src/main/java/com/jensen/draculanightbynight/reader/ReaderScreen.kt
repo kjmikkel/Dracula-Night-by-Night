@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerState
 import androidx.compose.material3.BottomAppBar
+import androidx.compose.material3.BottomAppBarDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -88,6 +89,8 @@ import kotlinx.coroutines.launch
 
 private const val SAVE_DEBOUNCE_MILLIS = 500L
 private val NEWSPAPER_COLUMN = 520.dp
+/** The follow switch's filter side against its "All" side at large text. */
+private const val FILTER_SHARE = 2.2f
 /** How far below the screen an entry may still go on and count as read to the end: the gap under its last line. */
 private val END_SLACK = 24.dp
 /**
@@ -226,11 +229,19 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
                     Body(shown, viewModel, authorLine = large, current = shown.entry.id == reader.entry.id)
                 }
             }
+            // At large text the switch has a line of its own: between the arrows even "Telegrams" is cut off (#223).
+            if (large) {
+                ready.pager.filterLabel?.let {
+                    Box(Modifier.fillMaxWidth().background(BottomAppBarDefaults.containerColor).padding(start = 16.dp, end = 16.dp, top = 8.dp)) {
+                        FollowSwitch(it, ready.pager.following, wide = true, viewModel::follow)
+                    }
+                }
+            }
             BottomAppBar {
                 val page = pagerState.currentPage
                 val order = ready.pager.filterLabel?.takeIf { ready.pager.following == Following.FILTER }
                     ?.let { if ('+' in it) "filtered" else it }
-                // At large text the buttons shrink to arrows (still labelled for TalkBack) so the switch fits.
+                // At large text the buttons shrink to arrows (still labelled for TalkBack), so nothing in the bar is cut off.
                 val compact = large
                 TextButton(
                     onClick = { scope.launch { pagerState.animateScrollToPage(page - 1) } },
@@ -238,7 +249,7 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
                     modifier = Modifier.semantics { contentDescription = order?.let { "Previous $it entry" } ?: "Previous entry in the story" },
                 ) { Text(if (compact) "‹" else "‹ Previous", Modifier.notSpoken()) }
                 Box(Modifier.weight(1f), Alignment.Center) {
-                    ready.pager.filterLabel?.let { FollowSwitch(it, ready.pager.following, viewModel::follow) }
+                    if (!compact) ready.pager.filterLabel?.let { FollowSwitch(it, ready.pager.following, wide = false, viewModel::follow) }
                 }
                 TextButton(
                     onClick = { scope.launch { pagerState.animateScrollToPage(page + 1) } },
@@ -250,16 +261,21 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
     }
 }
 
-/** [filter | All]: which order Previous, Next and swipe follow. */
+/** [filter | All]: which order Previous, Next and swipe follow. [wide] on a line of its own, at large text. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun FollowSwitch(filterLabel: String, following: Following, onFollow: (Following) -> Unit) {
-    SingleChoiceSegmentedButtonRow(Modifier.semantics { contentDescription = "Previous and Next follow" }) {
+private fun FollowSwitch(filterLabel: String, following: Following, wide: Boolean, onFollow: (Following) -> Unit) {
+    SingleChoiceSegmentedButtonRow((if (wide) Modifier.fillMaxWidth() else Modifier).semantics { contentDescription = "Previous and Next follow" }) {
         SegmentedButton(
             selected = following == Following.FILTER,
             onClick = { onFollow(Following.FILTER) },
             shape = SegmentedButtonDefaults.itemShape(0, 2),
-        ) { Text(filterLabel, Modifier.widthIn(max = 120.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis) }
+            // The label is longer than "All", so it gets most of the line, and wraps rather than being cut off.
+            modifier = if (wide) Modifier.weight(FILTER_SHARE) else Modifier,
+        ) {
+            if (wide) Text(filterLabel)
+            else Text(filterLabel, Modifier.widthIn(max = 120.dp), maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
+        }
         SegmentedButton(
             selected = following == Following.ALL,
             onClick = { onFollow(Following.ALL) },
