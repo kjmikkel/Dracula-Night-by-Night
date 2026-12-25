@@ -40,6 +40,14 @@ class WakeTimeTest {
     }
 
     @Test
+    fun neverWakesWhilePaused() {
+        val paused = tempo.copy(pausedAt = dayTwoAfternoon.toEpochMilli())
+        assertNull(wake(paused, now = Instant.parse("2026-11-01T12:00:00Z")))
+        // Not for what arrived just before the pause either (4 May, at 14:45).
+        assertNull(wake(paused.copy(lastNotifiedAt = Instant.parse("2026-10-15T14:00:00Z").toEpochMilli())))
+    }
+
+    @Test
     fun neverWakesInReadFreely() {
         assertNull(wake(UserState().withMode(ReadingMode.Free)))
     }
