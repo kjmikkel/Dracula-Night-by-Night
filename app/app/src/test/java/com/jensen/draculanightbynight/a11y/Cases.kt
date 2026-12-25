@@ -200,6 +200,17 @@ val cases: List<Case> = listOf(
         "timeline-ahead", setOf("TimelineScreen"), ready = "Back to real time",
         seed = { tempo(); users.setSkipAhead(2 * 24 * 60) },
     ) { Timeline(it) },
+    // Paused with everything read, so the list opens at its end, by the Next card. In the large looks the paused line is
+    // above the screen then; the case after this one shows it.
+    Case(
+        "timeline-paused", setOf("TimelineScreen"), ready = "Paused: arrives after you resume",
+        seed = { tempo(); arrived().forEach { id -> users.markRead(id) }; users.pause() },
+    ) { Timeline(it) },
+    Case(
+        "timeline-paused-waiting", setOf("TimelineScreen"), ready = "Paused since",
+        seed = { tempo(); users.pause() },
+        expect = Expectations(headings = timelineHeadings, cardTag = "tonight-card"),
+    ) { Timeline(it) },
     // Scrolled, the cards shrink to one line each (#180). In the large looks they are in the list, so nothing shrinks.
     Case(
         "timeline-scrolled", setOf("TimelineScreen"), ready = " · Jonathan Harker",

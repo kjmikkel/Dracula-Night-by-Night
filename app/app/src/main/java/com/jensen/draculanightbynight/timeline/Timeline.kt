@@ -64,6 +64,8 @@ data class TimelineState(
     val voices: List<Voice> = listOf(Voice.OTHERS),
     /** Several days were missed In the same tempo: the Tonight card offers to move the story to today (#231). */
     val catchUp: CatchUp? = null,
+    /** The day the reader paused the story, in their zone; null while it runs. [next] then has no date to show. */
+    val pausedOn: LocalDate? = null,
 ) {
     /** Every entry has been read: the only time the end card says so (#189). */
     val allRead: Boolean get() = unreadCount == 0
@@ -123,6 +125,7 @@ fun buildTimeline(
         unreadCount = story.entries.count { !user.progressOf(it.id).isRead },
         voices = metVoices(story, user),
         catchUp = catchUp(story, user, settings, now, zone),
+        pausedOn = settings.heldAt?.atZone(zone)?.toLocalDate(),
     )
 }
 

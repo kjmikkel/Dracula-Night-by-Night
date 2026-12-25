@@ -121,6 +121,17 @@ class TimelineTest {
         assertEquals("22:00", first.timeLabel)
     }
 
+    @Test
+    fun aPausedStoryStandsStillAndIsNotFinished() {
+        val t = timeline("2026-11-01T12:00:00Z", settings = tempo.copy(heldAt = Instant.parse("2026-10-15T15:00:00Z")))
+        assertEquals(listOf("may03", "may04"), t.days.flatMap { day -> day.rows.map { it.id } })
+        assertEquals(LocalDate.of(2026, 10, 15), t.pausedOn)
+        assertEquals("Jonathan Harker", t.next?.authorName)
+        assertFalse(t.finished)
+        assertNull(t.catchUp)
+        assertNull(timeline("2026-11-01T12:00:00Z").pausedOn)
+    }
+
     private val free = ReadingSettings(ReadingMode.Free)
     private val mina = EntryFilter(setOf(Voice.MINA))
 
