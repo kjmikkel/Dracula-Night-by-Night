@@ -23,13 +23,23 @@ data class WelcomeState(
     /** Entries On the actual days would unlock at once today, out of [total] (#193). */
     val calendarArrived: Int = 0,
     val total: Int = 0,
+    /** What to do after a save that couldn't be read ([lostSaveNote]); null when none was lost. */
+    val lostSave: String? = null,
 )
+
+/**
+ * What Welcome says under "Your saved reading couldn't be read" (#234): the app opens there as if it were new, so it has
+ * to say that the reading may still be safe. [copyName] is the file the app was keeping up to date, if any.
+ */
+fun lostSaveNote(copyName: String?): String =
+    if (copyName != null) "$copyName is as you left it. Load it below to carry on from there."
+    else "If you saved it to a file, load that below to carry on from there. Otherwise, begin again."
 
 /** What the On the actual days card adds mid-season: how much of the book is already waiting. */
 fun calendarBacklog(welcome: WelcomeState): String? =
     if (welcome.calendarWaits) null else calendarBacklog(welcome.today, welcome.calendarArrived, welcome.total)
 
-fun buildWelcome(story: Story, now: ZonedDateTime): WelcomeState {
+fun buildWelcome(story: Story, now: ZonedDateTime, lostSave: String? = null): WelcomeState {
     val today = now.toLocalDate()
     val seasonYear = UnlockSchedule.seasonYearFor(today)
     val seasonStart = UnlockSchedule.STORY_START.withYear(seasonYear)
@@ -43,5 +53,6 @@ fun buildWelcome(story: Story, now: ZonedDateTime): WelcomeState {
         firstEntryTime = first?.time,
         calendarArrived = calendarArrivals(story.entries, now.toInstant(), now.zone),
         total = story.entries.size,
+        lostSave = lostSave,
     )
 }

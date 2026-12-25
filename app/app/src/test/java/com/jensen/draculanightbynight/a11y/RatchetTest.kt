@@ -36,7 +36,7 @@ class RatchetTest(private val caseName: String, private val lookKey: String) {
         val case = cases.single { it.name == caseName }
         val look = Look.valueOf(lookKey.substringBefore('/'))
         val font = lookKey.substringAfter('/', "").takeIf { it.isNotEmpty() }?.let(ReadingFont::valueOf) ?: ReadingFont.SERIF
-        val app = testApp()
+        val app = testApp(case.saved)
         val found = try {
             runBlocking { case.seed(app) }
             // Before showInLook, whose font scale must land on top of the qualifiers.

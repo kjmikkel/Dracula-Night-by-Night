@@ -255,7 +255,7 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onAbout: ()
             }
             item {
                 Setting("Load from a file", "Replace what this phone has with a saved file") {
-                    launching { loadFile.launch(BACKUP_TYPES) }
+                    launching { loadFile.launch(Backups.LOAD_TYPES) }
                 }
             }
             item {
@@ -369,9 +369,6 @@ fun SettingsScreen(viewModel: SettingsViewModel, onBack: () -> Unit, onAbout: ()
         }
     }
 }
-
-/** What the load picker offers: a saved backup, also as cloud apps and mail attachments may label it. */
-private val BACKUP_TYPES = arrayOf(Backups.MIME, "text/*", "application/octet-stream")
 
 @Composable
 private fun Section(title: String) {

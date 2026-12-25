@@ -55,6 +55,8 @@ data class Case(
     val open: (ComposeContentTestRule.() -> Unit)? = null,
     /** The window the case runs in, if not the test's default phone: a tablet, say. It holds at large text too. */
     val window: DpSize? = null,
+    /** What the save file holds before the app starts; see [testApp]. */
+    val saved: String? = null,
     val content: @Composable (AppContainer) -> Unit,
 )
 
@@ -153,6 +155,11 @@ val cases: List<Case> = listOf(
             headings = listOf("Dracula Night by Night", "How would you like to read?"),
             groups = listOf(listOf("In the same tempo", "On the actual days", "Read freely")),
         ),
+    ) { WelcomeScreen(remember { WelcomeViewModel(it) }, onBegun = {}) },
+    // After a save that couldn't be read, with the note about it (#234).
+    Case(
+        "welcome-lost-save", setOf("WelcomeScreen"), ready = "couldn't be read", saved = "not a save", seed = {},
+        expect = Expectations(headings = listOf("Dracula Night by Night", "Your saved reading couldn't be read")),
     ) { WelcomeScreen(remember { WelcomeViewModel(it) }, onBegun = {}) },
     Case(
         "timeline", setOf("TimelineScreen"), ready = "Bistritz",

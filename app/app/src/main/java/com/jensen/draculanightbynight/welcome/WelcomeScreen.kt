@@ -1,5 +1,8 @@
 package com.jensen.draculanightbynight.welcome
 
+import android.content.ActivityNotFoundException
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
@@ -14,17 +17,23 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedCard
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -39,6 +48,7 @@ import com.jensen.draculanightbynight.domain.ReadingMode
 import com.jensen.draculanightbynight.domain.modeDescription
 import com.jensen.draculanightbynight.domain.modeTitle
 import com.jensen.draculanightbynight.notify.rememberNotificationPermissionRequest
+import com.jensen.draculanightbynight.user.Backups
 import java.time.LocalDate
 
 private enum class Choice { CALENDAR, TEMPO, FREE }
@@ -64,12 +74,31 @@ fun WelcomeScreen(viewModel: WelcomeViewModel, onBegun: () -> Unit) {
     // A refused permission means no notifications; Settings can turn them on later.
     val askPermission = rememberNotificationPermissionRequest { granted -> viewModel.begin(mode(), granted, onBegun) }
 
-    Scaffold { padding ->
+    // A loaded reading keeps its own wish for notifications, as in Settings: a refusal shows there as blocked.
+    val askAfterLoading = rememberNotificationPermissionRequest {
+        viewModel.recheckNotifications()
+        onBegun()
+    }
+    val loadFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        uri?.let { viewModel.load(it) { notify -> if (notify) askAfterLoading() else onBegun() } }
+    }
+    val snackbar = remember { SnackbarHostState() }
+    LaunchedEffect(viewModel) { viewModel.messages.collect { snackbar.showSnackbar(it) } }
+
+    Scaffold(snackbarHost = { SnackbarHost(snackbar) }) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(24.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             Text("Dracula Night by Night", Modifier.semantics { heading() }, style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.primary)
+            welcome.lostSave?.let { note ->
+                Card(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text("Your saved reading couldn't be read", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
+                        Text(note, style = MaterialTheme.typography.bodyMedium)
+                    }
+                }
+            }
             Text(
                 "Dracula is told in diaries, letters, telegrams and newspaper cuttings, each of them dated. " +
                     "This app gives them to you as they happen, night by night.",
@@ -108,6 +137,15 @@ fun WelcomeScreen(viewModel: WelcomeViewModel, onBegun: () -> Unit) {
                 onClick = { if (notify) askPermission() else viewModel.begin(mode(), notify = false, onDone = onBegun) },
                 modifier = Modifier.fillMaxWidth(),
             ) { Text("Begin") }
+            // For a reader who has already begun, on another phone or before a lost save (#234).
+            OutlinedButton(
+                onClick = {
+                    // A phone without a file picker (rare, but possible) says so instead of crashing.
+                    try { loadFile.launch(Backups.LOAD_TYPES) } catch (_: ActivityNotFoundException) { viewModel.message("No app on this phone can choose files.") }
+                },
+                modifier = Modifier.fillMaxWidth(),
+            ) { Text("Load your reading") }
+            Text("Already reading? Carry on from a file you saved in Settings.", style = MaterialTheme.typography.bodySmall)
         }
     }
 }
