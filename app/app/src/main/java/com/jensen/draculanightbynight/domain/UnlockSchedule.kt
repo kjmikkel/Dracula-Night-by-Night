@@ -25,9 +25,17 @@ data class ReadingSettings(
     val skipAhead: Duration = Duration.ZERO,
     /** When the reader paused the story: the schedule stands still there. Null while it runs. */
     val heldAt: Instant? = null,
+    /** The reader's zone when they paused. Null if unknown; then the zone they are in now has to do. */
+    val heldZone: ZoneId? = null,
 ) {
-    /** The moment the schedule has got to at [now]: held at the pause, unless the clock was set back before it. */
-    fun storyNow(now: Instant): Instant = heldAt?.let { minOf(it, now) } ?: now
+    /** The moment the schedule has got to at [now]: while paused, the pause. */
+    fun storyNow(now: Instant): Instant = heldAt ?: now
+
+    /**
+     * The zone the schedule goes by for a reader in [zone]. While paused it is the one they paused in: entries are due by
+     * the clock on the wall, so in another zone the same moment would lock some that had arrived, or let new ones in.
+     */
+    fun storyZone(zone: ZoneId): ZoneId = heldZone?.takeIf { heldAt != null } ?: zone
 }
 
 object UnlockSchedule {
@@ -54,7 +62,7 @@ object UnlockSchedule {
     }
 
     fun isUnlocked(entry: Entry, settings: ReadingSettings, now: Instant, zone: ZoneId): Boolean {
-        val at = unlockInstant(entry, settings.mode, zone) ?: return true
+        val at = unlockInstant(entry, settings.mode, settings.storyZone(zone)) ?: return true
         return !at.isAfter(settings.storyNow(now).plus(settings.skipAhead))
     }
 

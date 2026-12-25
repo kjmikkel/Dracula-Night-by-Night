@@ -94,7 +94,7 @@ fun buildSettings(story: Story, user: UserState, now: ZonedDateTime): SettingsSt
         skipRepeatedDates = user.skipRepeatedDates,
         calendarArrived = calendarArrivals(story.entries, now.toInstant(), now.zone),
         total = story.entries.size,
-        pausedOn = settings.heldAt?.atZone(now.zone)?.toLocalDate(),
+        pausedOn = settings.heldAt?.atZone(settings.storyZone(now.zone))?.toLocalDate(),
         canPause = !paused && tempoStart != null && Arrivals.nextAfter(story, user, settings, now.toInstant(), now.zone) != null,
     )
 }

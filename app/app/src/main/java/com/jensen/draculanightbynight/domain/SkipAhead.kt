@@ -27,7 +27,7 @@ object SkipAhead {
         val current = settings.skipAhead.toMinutes()
         val last = story.entries
             .filter { !it.date.isAfter(day) }
-            .mapNotNull { UnlockSchedule.unlockInstant(it, settings.mode, zone) }
+            .mapNotNull { UnlockSchedule.unlockInstant(it, settings.mode, settings.storyZone(zone)) }
             .maxOrNull() ?: return current
         return maxOf(current, ceilMinutes(Duration.between(settings.storyNow(now), last)))
     }
@@ -35,7 +35,7 @@ object SkipAhead {
     /** Minutes of skip ahead that make [entry] (and every entry scheduled before it) readable at [now]. */
     fun toEntry(entry: Entry, settings: ReadingSettings, now: Instant, zone: ZoneId): Long {
         val current = settings.skipAhead.toMinutes()
-        val at = UnlockSchedule.unlockInstant(entry, settings.mode, zone) ?: return current
+        val at = UnlockSchedule.unlockInstant(entry, settings.mode, settings.storyZone(zone)) ?: return current
         return maxOf(current, ceilMinutes(Duration.between(settings.storyNow(now), at)))
     }
 

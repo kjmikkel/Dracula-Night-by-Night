@@ -22,6 +22,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.time.Duration
 import java.util.TimeZone
 
 /** Pausing and resuming from Settings, on 8 May. */
@@ -52,6 +53,7 @@ class SettingsPauseTest {
         compose.onNodeWithText("Pause the story").performClick()
         waitFor("Paused since 8 May")
         assertNotNull(pausedAt())
+        app.clock.travelBy(Duration.ofSeconds(1)) // sooner would count as a double tap
         compose.onNodeWithText("Resume the story").performClick()
         waitFor("Pause the story")
         assertNull(pausedAt())

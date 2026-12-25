@@ -127,4 +127,11 @@ class UserStateTest {
     fun anOldFileShowsTheTimeline() {
         assertFalse(read("""{"onboarded":true}""").timelineHidden)
     }
+
+    @Test
+    fun aPauseInAZoneThisPhoneDoesNotKnowIsStillAPause() {
+        val state = read(write(UserState().withMode(ReadingMode.SameTempo(LocalDate.of(2026, 10, 14))).copy(pausedAt = 5_000, pausedZone = "Mars/Olympus")))
+        assertEquals(Instant.ofEpochMilli(5_000), state.settings!!.heldAt)
+        assertNull(state.settings!!.heldZone)
+    }
 }

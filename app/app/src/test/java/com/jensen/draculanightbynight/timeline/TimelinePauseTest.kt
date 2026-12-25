@@ -109,6 +109,7 @@ class TimelinePauseTest {
         show { users.pause() }
         waitFor("Paused since 8 May")
         toNextCard("Paused: arrives after you resume")
+        app.clock.travelBy(Duration.ofSeconds(1)) // sooner would count as a double tap
         compose.onAllNodes(hasText("Resume") and hasClickAction()).onLast().performClick()
         waitForUser { it.pausedAt == null }
         compose.waitUntil(10_000) { shows("Pause the story") }

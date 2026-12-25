@@ -67,20 +67,25 @@ Pausing and resuming ask for no confirmation: neither locks or loses anything.
 
 ## Rules
 
-1. A pause remembers the moment it began. Until Resume, the schedule behaves as if it were still that moment.
+1. A pause remembers the moment it began and the time zone. Until Resume, the schedule behaves as if it were still that
+   moment there, wherever the reader travels and whatever the phone's clock says.
 2. **Resume** moves the start date on by the number of whole days (24 hours by the clock on the wall) since then. So
    nothing locks, entries keep their time of day, and at most a day's entries are there at once. Paused 12 October
    20:00 and resumed 19 October 08:00, the story continues from 13 October 08:00. With a head start, the days are counted
-   from the point the reader had reached, so a clock change in between can't lock anything. After a pause shorter than a day the
-   start date stays, and what was held back is there at once.
+   from the point the reader had reached, so a clock change in between can't lock anything. After a pause shorter than a
+   day the start date stays, and what was held back is there at once. Resuming further west before the clock there has
+   passed the time of the pause can lock the last hours' entries until it has, as the same journey does without a pause.
 3. Entries that arrive because of resuming are not announced, like those of every other change to the schedule.
 4. **Reading ahead still works while paused** ("Read it now", "Skip to a day", a locked bookmark), counted from the held
    moment. So a paused reader can take the entries one at a time. The head start is kept on resuming.
 5. "Carry on from here" is not offered while paused. After resuming it is, if three days or more are still waiting.
-6. Changing the mode or the start date and Start over end the pause. Choosing the mode already in use does not.
+6. Changing the mode or the start date and Start over end the pause. Choosing the mode or the
+   start date already in use does not.
 7. Pause is offered only while something is still to arrive. Resume is there for as long as the story is paused.
 8. The pause is part of a backup. Loading one made during a pause gives a paused story, and the line above the list says
    so.
+9. A second tap within half a second of pausing or resuming is ignored: Resume takes Pause's place, so a double tap would
+   undo itself.
 
 ## Owner's decisions
 
@@ -93,24 +98,31 @@ Pausing and resuming ask for no confirmation: neither locks or loses anything.
 - Reading ahead stays possible during a pause (rule 4).
 - Whole days on resuming, so times of day are kept (rule 2).
 
+## Added after approval, from the final review
+
+- The pause keeps its time zone (rule 1), so a journey neither locks entries nor lets new ones in.
+- Choosing the start date already in use keeps the pause (rule 6).
+- A double tap doesn't undo itself (rule 9).
+
 ## How it fits the code
 
-- **Saved state:** `UserState.pausedAt` (epoch milliseconds, null by default, so older files load unchanged). `withMode`
-  clears it, which covers rule 6 apart from Start over in Read freely, where there is no pause.
-- **Schedule:** `ReadingSettings` carries the held moment. `UnlockSchedule.isUnlocked`, `Arrivals.nextAfter` and
-  `SkipAhead` use the earlier of it and now. That covers the timeline, reader, search and bookmarks, which all go
+- **Saved state:** `UserState.pausedAt` (epoch milliseconds) and `pausedZone` (a zone id), null by default, so older files
+  load unchanged. `withMode` clears them, which covers rule 6 apart from Start over in Read freely, where there is no pause.
+- **Schedule:** `ReadingSettings` carries the held moment and zone. `UnlockSchedule.isUnlocked`, `Arrivals` and
+  `SkipAhead` use them instead of now and the current zone. That covers the timeline, reader, search and bookmarks, which all go
   through `isReadable`.
 - **Dates:** `Arrivals.arrivesAt` cannot return null for a held entry: null already means "always readable", and the
   timeline would take the story for finished. The screens get a separate `paused` and choose their wording by it.
 - **Notifications:** `nextWake` returns null and `planNotifications` posts nothing while paused. `ScheduleKey` includes
   the pause, so that pausing cancels the alarm and resuming sets it.
-- **Repository:** `pause()` and `resume()`, each one store update that moves the notification baseline to now.
+- **Repository:** `pause()` and `resume()`, each one store update that moves the notification baseline to now. They also
+  ignore the second tap (rule 9), so the timeline and Settings share the guard.
 - **`catchUp`** returns null while paused.
 
 ## Testing
 
 - **Schedule:** nothing arrives while held; the examples in rule 2, a pause under a day, a clock set back, a change to
-  winter time; no unread entry that had arrived ever locks, tried for many pause and resume times over the real story.
+  winter time, a journey east and west; no unread entry that had arrived ever locks, tried for many pause and resume times over the real story.
 - **Notifications:** no wake and no post while paused; nothing announced on resuming; the next arrival is.
 - **State:** older files, backups, and what ends a pause (rule 6).
 - **Screens:** pausing and resuming from the timeline and from Settings; no arrival date anywhere while paused.

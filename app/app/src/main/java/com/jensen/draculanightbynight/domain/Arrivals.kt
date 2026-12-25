@@ -16,7 +16,7 @@ object Arrivals {
      * everything is readable; so a paused story still gives a time, or it would look finished.
      */
     fun arrivesAt(entry: Entry, settings: ReadingSettings, zone: ZoneId): Instant? =
-        UnlockSchedule.unlockInstant(entry, settings.mode, zone)?.minus(settings.skipAhead)
+        UnlockSchedule.unlockInstant(entry, settings.mode, settings.storyZone(zone))?.minus(settings.skipAhead)
 
     /** Entries not opened yet that arrive in (from, to], in story order. */
     fun between(story: Story, user: UserState, settings: ReadingSettings, from: Instant, to: Instant, zone: ZoneId): List<Entry> =

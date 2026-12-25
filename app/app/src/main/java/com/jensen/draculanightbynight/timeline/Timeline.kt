@@ -125,7 +125,7 @@ fun buildTimeline(
         unreadCount = story.entries.count { !user.progressOf(it.id).isRead },
         voices = metVoices(story, user),
         catchUp = catchUp(story, user, settings, now, zone),
-        pausedOn = settings.heldAt?.atZone(zone)?.toLocalDate(),
+        pausedOn = settings.heldAt?.atZone(settings.storyZone(zone))?.toLocalDate(),
     )
 }
 

@@ -32,7 +32,7 @@ class PauseTest {
     fun nothingArrivesWhileHeld() = assertEquals(listOf("may03", "may04"), unlocked(later))
 
     @Test
-    fun aClockSetBackBeforeThePauseIsFollowed() = assertEquals(listOf("may03"), unlocked(Instant.parse("2026-10-14T23:00:00Z")))
+    fun aClockSetBackDuringThePauseChangesNothing() = assertEquals(listOf("may03", "may04"), unlocked(Instant.parse("2026-10-14T23:00:00Z")))
 
     @Test
     fun readItNowCountsFromTheHeldMoment() {
@@ -49,7 +49,7 @@ class PauseTest {
 
     private fun paused(start: String, at: ZonedDateTime, aheadMinutes: Long = 0) = UserState()
         .withMode(ReadingMode.SameTempo(LocalDate.parse(start)))
-        .copy(pausedAt = at.toInstant().toEpochMilli(), skipAheadMinutes = aheadMinutes)
+        .copy(pausedAt = at.toInstant().toEpochMilli(), pausedZone = at.zone.id, skipAheadMinutes = aheadMinutes)
 
     /** The start date after a story begun on 1 October is paused and resumed at these times. */
     private fun startAfter(paused: String, resumed: String, zone: ZoneId = utc): String {
@@ -116,6 +116,19 @@ class PauseTest {
     }
 
     @Test
+    fun noArrivedEntryLocksWhenResumingInAnotherZone() {
+        for (zone in listOf("America/New_York", "Asia/Tokyo")) sweep(copenhagen) { case, before, _, home ->
+            val now = home.withZoneSameInstant(ZoneId.of(zone))
+            // Resuming before the clock there has passed the pause can't give back the hours lost on the way.
+            val clear = Instant.ofEpochMilli(before.pausedAt!!).atZone(copenhagen).toLocalDateTime().plusHours(2)
+            if (now.toLocalDateTime().isBefore(clear)) return@sweep
+            val after = before.resumed(now)
+            val locked = realStory.entries.filter { arrived(it, before, now) && !arrived(it, after, now) }
+            assertTrue("$case in $zone: locked ${locked.map { it.id }}", locked.isEmpty())
+        }
+    }
+
+    @Test
     fun pausingInTheHourTheClocksRepeatLocksNothing() {
         // 25 October 2026: 02:00 to 03:00 comes twice in Copenhagen. An entry due at 02:50 arrives the first time round.
         val entry = entry("late", 5, 3, "02:50")
@@ -135,6 +148,27 @@ class PauseTest {
         val now = at.plusDays(10)
         assertTrue(arrived(entry, before, now))
         assertTrue(arrived(entry, before.resumed(now), now))
+    }
+
+    /** The entries of a story from 14 October, paused in Copenhagen at [pausedAt], that have arrived in [zone] at [now] there. */
+    private fun arrivedAbroad(pausedAt: String, zone: String, now: String, change: (UserState, ZonedDateTime) -> UserState = { user, _ -> user }): List<String> {
+        val there = LocalDateTime.parse(now).atZone(ZoneId.of(zone))
+        val user = change(paused("2026-10-14", LocalDateTime.parse(pausedAt).atZone(copenhagen)), there)
+        return TestStory.small.entries.filter { arrived(it, user, there) }.map { it.id }
+    }
+
+    @Test
+    fun flyingWestDuringAPauseLocksNothing() {
+        // 4 May arrived at 14:45 in Copenhagen, when it was 08:45 in New York.
+        assertEquals(listOf("may03", "may04"), arrivedAbroad("2026-10-15T15:00", "America/New_York", "2026-10-15T12:00"))
+        assertEquals(listOf("may03", "may04"), arrivedAbroad("2026-10-15T15:00", "America/New_York", "2026-10-22T10:00"))
+        assertEquals(listOf("may03", "may04", "may05"), arrivedAbroad("2026-10-15T15:00", "America/New_York", "2026-10-22T10:00", UserState::resumed))
+    }
+
+    @Test
+    fun flyingEastDuringAPauseLetsNothingIn() {
+        // 5 May is due at 10:00 on the 16th; 09:00 in Copenhagen is already 16:00 in Tokyo.
+        assertEquals(listOf("may03", "may04"), arrivedAbroad("2026-10-16T09:00", "Asia/Tokyo", "2026-10-17T12:00"))
     }
 
     @Test

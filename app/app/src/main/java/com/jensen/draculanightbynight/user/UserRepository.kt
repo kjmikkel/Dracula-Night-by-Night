@@ -11,6 +11,8 @@ import com.jensen.draculanightbynight.domain.startedOver
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
+private const val DOUBLE_TAP_MILLIS = 500L
+
 /**
  * Reads and writes the reader's saved state. Every change to the schedule (mode, start date, pause, skip ahead,
  * turning notifications on, Start over) moves the notification baseline to now: entries that arrive because
@@ -33,22 +35,41 @@ class UserRepository(private val store: DataStore<UserState>, private val time: 
         store.updateData { it.withMode(mode).copy(lastNotifiedAt = time.millis()) }
     }
 
+    /** A paused story stays paused when the date chosen is the one it already has. */
     suspend fun setTempoStart(date: LocalDate) {
-        store.updateData { it.withMode(ReadingMode.SameTempo(date)).copy(lastNotifiedAt = time.millis()) }
+        val mode = ReadingMode.SameTempo(date)
+        store.updateData { s -> if (s.pausedAt != null && s.readingMode == mode) s else s.withMode(mode).copy(lastNotifiedAt = time.millis()) }
     }
 
     /** Pauses the story In the same tempo. Pausing again keeps the moment it was paused first. */
     suspend fun pause() {
         store.updateData { s ->
-            if (s.readingMode !is ReadingMode.SameTempo || s.pausedAt != null) s
-            else time.millis().let { now -> s.copy(pausedAt = now, lastNotifiedAt = now) }
+            if (s.readingMode !is ReadingMode.SameTempo || s.pausedAt != null || isSecondTap()) s
+            else time.now().let { now ->
+                val at = now.toInstant().toEpochMilli()
+                pauseChangedAt = at
+                s.copy(pausedAt = at, pausedZone = now.zone.id, lastNotifiedAt = at)
+            }
         }
     }
 
     /** Goes on from where the story was paused; see [resumed]. */
     suspend fun resume() {
-        store.updateData { s -> if (s.pausedAt == null) s else s.resumed(time.now()).copy(lastNotifiedAt = time.millis()) }
+        store.updateData { s ->
+            if (s.pausedAt == null || isSecondTap()) s
+            else time.now().let { now ->
+                val at = now.toInstant().toEpochMilli()
+                pauseChangedAt = at
+                s.resumed(now).copy(lastNotifiedAt = at)
+            }
+        }
     }
+
+    /** When [pause] or [resume] last changed something, by the app's clock; only touched inside a store update. */
+    private var pauseChangedAt: Long? = null
+
+    /** Resume takes Pause's place on the screen at once, so the second tap of a double tap would undo the first. */
+    private fun isSecondTap() = pauseChangedAt?.let { time.millis() - it in 0 until DOUBLE_TAP_MILLIS } ?: false
 
     /** Skip ahead (Read it now, Skip to a day) or, with 0, Back to real time. */
     suspend fun setSkipAhead(minutes: Long) {
