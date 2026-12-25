@@ -2,6 +2,7 @@ package com.jensen.draculanightbynight.content
 
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.math.roundToInt
 
 enum class DocumentType { DIARY, PHONOGRAPH, LETTER, TELEGRAM, NEWSPAPER, MEMO, LOG }
 
@@ -55,8 +56,18 @@ data class Entry(
             ?: body.firstOrNull { it.role != BlockRole.NOTE } ?: body.firstOrNull())
             ?.text?.replace('\n', ' ')?.take(PREVIEW_LENGTH).orEmpty()
 
+    /** About how many minutes it takes to read (#202), never less than one. */
+    val readingMinutes: Int by lazy {
+        val words = body.sumOf { block -> block.text.split(WHITESPACE).count { it.isNotEmpty() } }
+        (words.toDouble() / WORDS_PER_MINUTE).roundToInt().coerceAtLeast(1)
+    }
+
     private companion object {
         const val PREVIEW_LENGTH = 140
+
+        /** How fast adults read English silently, on average (Brysbaert 2019, a review of 190 studies). */
+        const val WORDS_PER_MINUTE = 238
+        val WHITESPACE = Regex("\\s+")
     }
 }
 

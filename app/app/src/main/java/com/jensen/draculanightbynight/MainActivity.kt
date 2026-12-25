@@ -27,6 +27,9 @@ import com.jensen.draculanightbynight.bookmarks.BookmarksScreen
 import com.jensen.draculanightbynight.bookmarks.BookmarksViewModel
 import com.jensen.draculanightbynight.notify.Notifications
 import com.jensen.draculanightbynight.reader.OpenEntry
+import com.jensen.draculanightbynight.reader.OpenPlace
+import com.jensen.draculanightbynight.search.SearchScreen
+import com.jensen.draculanightbynight.search.SearchViewModel
 import com.jensen.draculanightbynight.reader.ReaderScreen
 import com.jensen.draculanightbynight.reader.ReaderViewModel
 import com.jensen.draculanightbynight.reader.decodeOpenEntry
@@ -154,7 +157,7 @@ internal fun AppNavigation(
             // One reader for the right pane, moved to each entry asked for; it outlives the entry closing.
             val pane = open?.let { first ->
                 viewModel(key = "pane-reader") {
-                    ReaderViewModel(app.stories, app.users, app.time.ticks(), app.scope, first.id, first.filtered, createSavedStateHandle(), first.followingAll)
+                    ReaderViewModel(app.stories, app.users, app.time.ticks(), app.scope, first.id, first.filtered, createSavedStateHandle(), first.followingAll, first.place)
                 }
             }
             if (open != null && pane != null) {
@@ -177,6 +180,14 @@ internal fun AppNavigation(
                 onBookmarks = { if (entry.isResumed()) nav.navigate("bookmarks") { launchSingleTop = true } },
                 onSettings = { if (entry.isResumed()) nav.navigate("settings") { launchSingleTop = true } },
                 onWhosWho = { author -> if (entry.isResumed()) nav.navigate("whos-who?open=$author") { launchSingleTop = true } },
+                onSearch = { if (entry.isResumed()) nav.navigate("search") { launchSingleTop = true } },
+            )
+        }
+        composable("search") { entry ->
+            SearchScreen(
+                viewModel { SearchViewModel(app.stories, app.users, app.time.ticks(), createSavedStateHandle()) },
+                onBack = { if (entry.isResumed()) nav.popBackStack() },
+                onOpen = { id, place -> if (entry.isResumed()) nav.openEntry(OpenEntry(id, filtered = false, place = place), wide) },
             )
         }
         composable("bookmarks") { entry ->
@@ -207,16 +218,20 @@ internal fun AppNavigation(
             )
         }
         composable(
-            "reader/{id}?filtered={filtered}&all={all}",
+            "reader/{id}?filtered={filtered}&all={all}&block={block}&permille={permille}",
             arguments = listOf(
                 navArgument("filtered") { type = NavType.BoolType; defaultValue = false },
                 navArgument("all") { type = NavType.BoolType; defaultValue = false },
+                // Where to open it, for a search result; -1 opens it where it was left.
+                navArgument("block") { type = NavType.IntType; defaultValue = -1 },
+                navArgument("permille") { type = NavType.IntType; defaultValue = 0 },
             ),
         ) { entry ->
             val id = entry.arguments?.getString("id").orEmpty()
             val filtered = entry.arguments?.getBoolean("filtered") ?: false
             val all = entry.arguments?.getBoolean("all") ?: false
-            val vm = viewModel { ReaderViewModel(app.stories, app.users, app.time.ticks(), app.scope, id, filtered, createSavedStateHandle(), all) }
+            val place = entry.arguments?.takeIf { it.getInt("block") >= 0 }?.let { OpenPlace(it.getInt("block"), it.getInt("permille")) }
+            val vm = viewModel { ReaderViewModel(app.stories, app.users, app.time.ticks(), app.scope, id, filtered, createSavedStateHandle(), all, place) }
             // Wide enough again: the reader closes itself into the split, dropping anything between it and the timeline.
             LaunchedEffect(wide) { if (wide) nav.openEntry(vm.openEntry(), wide = true) }
             ReaderScreen(

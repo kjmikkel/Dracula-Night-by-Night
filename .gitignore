@@ -54,3 +54,6 @@ app/buildSrc/build/
 keystore.properties
 *.jks
 *.keystore
+
+# Android Studio project files
+.idea/

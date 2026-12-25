@@ -5,10 +5,12 @@ import com.jensen.draculanightbynight.content.DocumentType
 import com.jensen.draculanightbynight.content.Entry
 import com.jensen.draculanightbynight.content.Story
 import com.jensen.draculanightbynight.domain.Arrivals
+import com.jensen.draculanightbynight.domain.CatchUp
 import com.jensen.draculanightbynight.domain.EntryFilter
 import com.jensen.draculanightbynight.domain.ReadingSettings
 import com.jensen.draculanightbynight.domain.SeasonPrompt
 import com.jensen.draculanightbynight.domain.Voice
+import com.jensen.draculanightbynight.domain.catchUp
 import com.jensen.draculanightbynight.domain.metVoices
 import com.jensen.draculanightbynight.domain.readingOrder
 import com.jensen.draculanightbynight.domain.isReadable
@@ -31,6 +33,8 @@ data class TimelineRow(
     /** Unread because it was left partway (#229). */
     val started: Boolean = false,
     val bookmarked: Boolean,
+    /** About how long the entry takes to read. */
+    val minutes: Int = 1,
 )
 
 data class TimelineDay(val date: LocalDate, val rows: List<TimelineRow>)
@@ -42,8 +46,6 @@ data class TimelineState(
     val days: List<TimelineDay>,
     val next: NextTeaser?,
     val firstUnreadId: String?,
-    val unlockedCount: Int,
-    val total: Int,
     /** How far ahead of real time the reader is (zero in real time). */
     val skipAhead: Duration = Duration.ZERO,
     /** Nothing is left to arrive: the end card replaces the Next card. */
@@ -60,6 +62,8 @@ data class TimelineState(
     val unreadCount: Int = 0,
     /** The voices the filter sheet offers: only those the reader has met (#220). */
     val voices: List<Voice> = listOf(Voice.OTHERS),
+    /** Several days were missed In the same tempo: the Tonight card offers to move the story to today (#231). */
+    val catchUp: CatchUp? = null,
 ) {
     /** Every entry has been read: the only time the end card says so (#189). */
     val allRead: Boolean get() = unreadCount == 0
@@ -82,6 +86,7 @@ fun timelineRow(story: Story, user: UserState, entry: Entry): TimelineRow {
         unread = !progress.isRead,
         started = progress.isStarted,
         bookmarked = progress.bookmarked,
+        minutes = entry.readingMinutes,
     )
 }
 
@@ -109,8 +114,6 @@ fun buildTimeline(
         days = days,
         next = next,
         firstUnreadId = rows.firstOrNull { it.second.unread }?.second?.id,
-        unlockedCount = unlocked.size,
-        total = story.entries.size,
         skipAhead = settings.skipAhead,
         finished = next == null,
         seasonPromptDue = SeasonPrompt.isDue(user, now.atZone(zone).toLocalDate()),
@@ -119,6 +122,7 @@ fun buildTimeline(
         tonight = tonightCard(story, user, settings, now, zone, filter),
         unreadCount = story.entries.count { !user.progressOf(it.id).isRead },
         voices = metVoices(story, user),
+        catchUp = catchUp(story, user, settings, now, zone),
     )
 }
 

@@ -3,6 +3,7 @@ package com.jensen.draculanightbynight.timeline
 import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import com.jensen.draculanightbynight.ui.largeText
 import com.jensen.draculanightbynight.ui.focusRings
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -62,14 +64,17 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jensen.draculanightbynight.R
 import com.jensen.draculanightbynight.content.Dates
 import com.jensen.draculanightbynight.content.typeLabel
+import com.jensen.draculanightbynight.domain.CatchUp
 import com.jensen.draculanightbynight.domain.EntryFilter
 import com.jensen.draculanightbynight.domain.ReadingMode
+import com.jensen.draculanightbynight.domain.carryOnText
 import com.jensen.draculanightbynight.ui.Ornament
 import com.jensen.draculanightbynight.ui.StartOverDialog
 
@@ -80,6 +85,7 @@ fun TimelineScreen(
     onOpen: (id: String, filtered: Boolean) -> Unit,
     onBookmarks: () -> Unit,
     onSettings: () -> Unit,
+    onSearch: () -> Unit = {},
     /** The entry open in the other pane; its row is highlighted and kept in view. Null on a phone. */
     selectedId: String? = null,
     modifier: Modifier = Modifier,
@@ -88,6 +94,7 @@ fun TimelineScreen(
     var startingOver by rememberSaveable { mutableStateOf(false) }
     var confirmingSkip by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
+    var carryingOn by rememberSaveable { mutableStateOf(false) }
     val filter = (ui as? TimelineUi.Ready)?.timeline?.filter ?: EntryFilter()
 
     Scaffold(
@@ -97,6 +104,7 @@ fun TimelineScreen(
                 // At large text the title wraps to three lines here; it moves to the top of the list instead (#151).
                 title = { if (!largeText()) AppTitle() },
                 actions = {
+                    IconButton(onClick = onSearch) { Icon(painterResource(R.drawable.ic_search), contentDescription = "Search") }
                     IconButton(onClick = { filtering = true }, enabled = ui is TimelineUi.Ready) {
                         val label = if (filter.isActive) "Filter, ${filter.activeCount} active" else "Filter"
                         BadgedBox(badge = { if (filter.isActive) Badge() }) { Icon(painterResource(R.drawable.ic_filter), contentDescription = label) }
@@ -118,6 +126,7 @@ fun TimelineScreen(
                     // The first skip explains itself; once ahead, further skips need no confirmation.
                     onReadItNow = { if (state.timeline.skipAhead.isZero) confirmingSkip = true else viewModel.readItNow() },
                     onBackToRealTime = viewModel::backToRealTime,
+                    onCarryOn = { carryingOn = true },
                     onStartOver = { startingOver = true },
                     onNotNow = viewModel::dismissSeasonPrompt,
                     selectedId = selectedId,
@@ -137,6 +146,14 @@ fun TimelineScreen(
                         },
                         dismissButton = { TextButton(onClick = { confirmingSkip = false }) { Text("Cancel") } },
                     )
+                }
+                if (carryingOn) {
+                    state.timeline.catchUp?.let { plan ->
+                        CarryOnDialog(plan, onDismiss = { carryingOn = false }) {
+                            viewModel.carryOn()
+                            carryingOn = false
+                        }
+                    }
                 }
                 if (filtering) {
                     FilterSheet(state.timeline.filter, state.timeline.voices, viewModel::toggleVoice, viewModel::toggleType, viewModel::clearFilter) { filtering = false }
@@ -164,6 +181,7 @@ private fun Timeline(
     onOpen: (String) -> Unit,
     onReadItNow: () -> Unit,
     onBackToRealTime: () -> Unit,
+    onCarryOn: () -> Unit,
     onStartOver: () -> Unit,
     onNotNow: () -> Unit,
     onClearFilter: () -> Unit,
@@ -233,7 +251,7 @@ private fun Timeline(
     val shrink = cardsShrunk && !cardsInList
     val cards: @Composable () -> Unit = {
         if (large) AppTitle(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        state.tonight?.let { if (shrink) TonightStrip(it, onOpen) else TonightCardView(it, onOpen) }
+        state.tonight?.let { if (shrink) TonightStrip(it, onOpen) else TonightCardView(it, onOpen, onCarryOn.takeIf { state.catchUp != null }) }
         if (!shrink && state.seasonPromptDue) SeasonCard(onStartOver, onNotNow)
         if (!shrink && !state.skipAhead.isZero) AheadBanner(state, onBackToRealTime)
         if (state.filter.isActive) FilteredLine(state, onClearFilter, oneLine = shrink)
@@ -251,14 +269,29 @@ private fun Timeline(
 
 @Composable
 private fun AppTitle(modifier: Modifier = Modifier) {
-    Text("Dracula Night by Night", modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+    // On a phone the bar's four buttons leave it two lines, broken evenly: "Dracula Night / by Night".
+    Text("Dracula Night by Night", modifier.semantics { heading() }, style = MaterialTheme.typography.titleLarge.copy(lineBreak = LineBreak.Heading))
 }
 
 /** Below this window height the pinned cards become the first item of the list. */
 private const val SHORT_WINDOW_DP = 480
 
+/** Says what moving the story does before it does it: entries that have arrived lock again (#231). */
 @Composable
-private fun TonightCardView(card: TonightCard, onOpen: (String) -> Unit) {
+private fun CarryOnDialog(plan: CatchUp, onDismiss: () -> Unit, onCarryOn: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.focusRings(),
+        onDismissRequest = onDismiss,
+        title = { Text("Carry on from here?") },
+        text = { Text(carryOnText(plan), Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = onCarryOn) { Text("Carry on") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** [onCarryOn] is set when several days were missed and the story can be moved to today. */
+@Composable
+private fun TonightCardView(card: TonightCard, onOpen: (String) -> Unit, onCarryOn: (() -> Unit)?) {
     // The tag lets the accessibility ratchet count the card's TalkBack stops.
     Card(Modifier.testTag("tonight-card").fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -266,10 +299,14 @@ private fun TonightCardView(card: TonightCard, onOpen: (String) -> Unit) {
             // One TalkBack stop for the summary: heading, summary, Read.
             Column(Modifier.semantics(mergeDescendants = true) {}) {
                 if (card.waiting > 1) Text("${card.waiting} entries waiting", style = MaterialTheme.typography.bodyMedium)
-                Text("${card.authorName} · ${typeLabel(card.type)}", style = MaterialTheme.typography.labelLarge)
+                val what = "${card.authorName} · ${typeLabel(card.type)}"
+                Text("$what · ${card.minutes} min", Modifier.semantics { contentDescription = "$what · ${spokenMinutes(card.minutes)}" }, style = MaterialTheme.typography.labelLarge)
                 Text(card.preview, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            ReadButton(card, onOpen, Modifier.padding(top = 8.dp))
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReadButton(card, onOpen)
+                onCarryOn?.let { TextButton(onClick = it) { Text("Carry on from here") } }
+            }
         }
     }
 }
@@ -402,7 +439,10 @@ private fun EntryRow(row: TimelineRow, selected: Boolean, onClick: () -> Unit) {
                     )
                 }
                 // Wraps rather than pushing the star off the edge at large text.
-                Text("${row.authorName} · ${typeLabel(row.type)}${row.place?.let { " · $it" } ?: ""}", Modifier.weight(1f, fill = false),
+                val what = "${row.authorName} · ${typeLabel(row.type)}"
+                val place = row.place?.let { " · $it" }.orEmpty()
+                Text("$what · ${row.minutes} min$place",
+                    Modifier.weight(1f, fill = false).semantics { contentDescription = "$what · ${spokenMinutes(row.minutes)}$place" },
                     style = MaterialTheme.typography.labelLarge, color = onSelected ?: Color.Unspecified)
                 if (row.bookmarked) Text("★", color = onSelected ?: MaterialTheme.colorScheme.primary, modifier = Modifier.semantics { contentDescription = "Bookmarked" })
             }
@@ -411,6 +451,9 @@ private fun EntryRow(row: TimelineRow, selected: Boolean, onClick: () -> Unit) {
         }
     }
 }
+
+/** The reading time in words, for TalkBack: "min" on its own could be anything. */
+private fun spokenMinutes(minutes: Int): String = if (minutes == 1) "1 minute to read" else "$minutes minutes to read"
 
 @Composable
 private fun NextCard(state: TimelineState, canSkip: Boolean, onReadItNow: () -> Unit) {

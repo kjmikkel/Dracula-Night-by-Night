@@ -11,4 +11,10 @@ class OpenEntryTest {
 
     @Test fun theRouteCarriesTheFollowState() =
         assertEquals("reader/x?filtered=true&all=false", OpenEntry("x", filtered = true).route())
+
+    @Test fun aRequestForAPlaceCarriesItInTheRouteAndTheEncoding() {
+        val e = OpenEntry("x", filtered = false, place = OpenPlace(block = 7, permille = 640))
+        assertEquals("reader/x?filtered=false&all=false&block=7&permille=640", e.route())
+        assertEquals(e, decodeOpenEntry(e.encode()))
+    }
 }

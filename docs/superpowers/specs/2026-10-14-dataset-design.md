@@ -93,7 +93,7 @@ applied, so editorial corrections to date or author do not change an id.
 - **Year is 1893.** Weekdays mentioned in the text match 1893. The app displays
   only day and month.
 - **Ordering:** story order is `(date, time, order)`. `order` preserves book
-  position as a tie-breaker and drives "read freely" mode ordering.
+  position and breaks ties. Every mode uses story order, Read freely too (owner, 2026-12-25, #233).
 - **Splitting:** a new entry begins at each document header, each italic
   dateline, and each "Later" / "Same day" style marker. Dateless pieces inherit
   the preceding date. Each piece unlocks at its own time.

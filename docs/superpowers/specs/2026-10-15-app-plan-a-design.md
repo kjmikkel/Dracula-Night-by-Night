@@ -84,9 +84,11 @@ Settings icon in place of the plan 1 Mode button.
 **Welcome** (one scrolling screen): title and two or three sentences on the idea; three mode cards with Same
 tempo preselected — Same tempo "Starts today" with *Start today / Start tomorrow* when `firstEntryIsClose`;
 Calendar with the season dates and, out of season, "Nothing unlocks until 3 May"; Read freely "Every entry,
-now" — a *Notify me when entries arrive* switch (on); **Begin** saves the mode, asks the Android 13+
+now", by date (#233) — a *Notify me when entries arrive* switch (on); **Begin** saves the mode, asks the Android 13+
 notification permission if the switch is on, sets `onboarded` and opens the timeline. A refused permission sets
-`notify` to false.
+`notify` to false. **Load your reading** (#234) under Begin carries on from a backup file instead: the same picker
+and checks as Settings, then the timeline. After a save that couldn't be read, a card at the top says so and names
+the kept copy, if there is one.
 
 **Timeline** additions: *Read it now* on the Next card (a confirmation the first time only); a one-line banner
 while ahead ("Reading 2 days, 3 hours ahead · Back to real time"); the new-season card at the top when due
