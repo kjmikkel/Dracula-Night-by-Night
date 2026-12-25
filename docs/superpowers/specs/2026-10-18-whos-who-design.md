@@ -61,7 +61,8 @@ Lucy's" and becomes "Lucy's fiancé" only once you've read the letter that says 
 ## What "read" means
 
 An entry counts as read when its `EntryProgress.readAtMillis` is set. In the app that's when a page in the reader
-comes to rest (`ReaderViewModel.onPageSettled`). It's the same notion the timeline uses. *My call:* unlocked or
+comes to rest (`ReaderViewModel.onPageSettled`), so people are met as soon as the entry is opened. (Until #229 the
+timeline used the same notion; its unread dot now waits for the end of the entry.) *My call:* unlocked or
 arrived entries that haven't been opened don't count. The owner said "the lines for what you've already read".
 
 So in Free mode, someone who jumps ahead and reads a late entry sees that entry's lines. Start over (which clears

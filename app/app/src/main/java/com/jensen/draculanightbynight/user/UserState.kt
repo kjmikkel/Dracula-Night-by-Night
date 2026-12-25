@@ -23,7 +23,13 @@ private const val MODE_FREE = "free"
 /** Per-entry reading progress, keyed by the dataset's stable entry id. */
 @Serializable
 data class EntryProgress(
+    /** When the entry was first opened. From then on its people have been met and it stays readable. */
     val readAtMillis: Long? = null,
+    /**
+     * Opened, but its end not reached yet (#229). Stored this way round so that entries from before it was tracked,
+     * which lack it, stay read.
+     */
+    val unfinished: Boolean = false,
     val blockIndex: Int = 0,
     val blockOffset: Int = 0,
     /**
@@ -34,7 +40,13 @@ data class EntryProgress(
     val bookmarked: Boolean = false,
     /** When the bookmark was made (app clock); null for bookmarks from before plan B. */
     val bookmarkedAtMillis: Long? = null,
-)
+) {
+    /** Read to the end: what the unread dot, the Tonight card and the end card go by. */
+    val isRead: Boolean get() = readAtMillis != null && !unfinished
+
+    /** Left partway: opened and scrolled, but not finished. One left at its very top is simply unread. */
+    val isStarted: Boolean get() = unfinished && (blockIndex > 0 || blockOffset > 0)
+}
 
 /**
  * Everything the app remembers about its reader. Stored as JSON, separately from the story,

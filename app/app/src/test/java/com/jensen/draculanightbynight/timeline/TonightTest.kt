@@ -9,6 +9,7 @@ import com.jensen.draculanightbynight.user.EntryProgress
 import com.jensen.draculanightbynight.user.UserState
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.time.Duration
 import java.time.Instant
@@ -28,6 +29,39 @@ class TonightTest {
         tonightCard(TestStory.small, user, settings, Instant.parse(now), utc, filter)
 
     private fun read(vararg ids: String) = UserState(progress = ids.associateWith { EntryProgress(readAtMillis = 1) })
+
+    private fun left(id: String, at: Long = 1, block: Int = 2) = id to EntryProgress(readAtMillis = at, unfinished = true, blockIndex = block)
+
+    @Test
+    fun anEntryLeftPartwayIsOfferedAgain() {
+        val c = card("2026-10-16T12:00:00Z", UserState(progress = mapOf("may03" to EntryProgress(readAtMillis = 1), left("may04"))), free)!!
+        assertEquals("Continue reading", c.heading)
+        assertEquals("may04", c.entryId)
+        assertTrue(c.started)
+        assertEquals("it still counts as waiting", 3, c.waiting)
+    }
+
+    @Test
+    fun aSingleEntryLeftPartwayIsOfferedToContinueNotByWhenItArrived() {
+        val others = TestStory.small.entries.map { it.id }.filter { it != "may04" }.associateWith { EntryProgress(readAtMillis = 1) }
+        val c = card("2026-11-16T12:00:00Z", UserState(progress = others + left("may04")))!!
+        assertEquals(1, c.waiting)
+        assertEquals("Continue reading", c.heading)
+    }
+
+    @Test
+    fun theEntryOpenedLastIsTheOneToContinue() {
+        val c = card("2026-10-16T12:00:00Z", UserState(progress = mapOf(left("may04", at = 1), left("may09", at = 5), left("may05", at = 3))), free)!!
+        assertEquals("may09", c.entryId)
+    }
+
+    @Test
+    fun anEntryOpenedButLeftAtItsTopIsSimplyUnread() {
+        val c = card("2026-10-16T12:00:00Z", UserState(progress = mapOf(left("may04", block = 0))), free)!!
+        assertEquals("Read now", c.heading)
+        assertEquals("may03", c.entryId)
+        assertEquals(4, c.waiting)
+    }
 
     @Test
     fun partsOfTheDay() {

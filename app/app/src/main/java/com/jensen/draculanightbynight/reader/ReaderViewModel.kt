@@ -70,9 +70,14 @@ class ReaderViewModel(
             ReaderUi.Ready(pager, window.mapNotNull { story.entry(it) }.associate { it.id to readerFor(story, user, it) })
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MILLIS), ReaderUi.Loading)
 
-    /** A page the reader has come to rest on: it becomes current and counts as read (pages dragged past do not). */
+    /** A page the reader has come to rest on: it becomes current and counts as opened (pages dragged past do not). */
     fun onPageSettled(id: String) {
         saved[KEY_CURRENT] = id
+        viewModelScope.launch { users.markOpened(id) }
+    }
+
+    /** The end of [id] has been on screen: it has been read (#229). */
+    fun onEndReached(id: String) {
         viewModelScope.launch { users.markRead(id) }
     }
 

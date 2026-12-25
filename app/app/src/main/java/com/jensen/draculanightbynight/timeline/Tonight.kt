@@ -23,6 +23,7 @@ const val EVENING_STARTS = 18
 const val NIGHT_STARTS = 21
 
 private const val READ_NOW = "Read now"
+private const val CONTINUE = "Continue reading"
 private const val WEEK_DAYS = 6
 
 /** The card at the top of the timeline that leads straight into what has arrived. */
@@ -33,6 +34,8 @@ data class TonightCard(
     val authorName: String,
     val type: DocumentType,
     val preview: String,
+    /** The entry was left partway: the card offers to carry on with it (#229). */
+    val started: Boolean = false,
 )
 
 private enum class PartOfDay(val today: String, val yesterday: String, val word: String) {
@@ -72,20 +75,23 @@ fun arrivalHeading(arrivedAt: ZonedDateTime, now: ZonedDateTime): String {
 }
 
 /**
- * The Tonight card, or null when nothing unread is waiting. Only entries the [filter] shows count. One waiting
- * entry is named by when it arrived; several (or Read freely, where nothing "arrives") say "Read now" and open the
- * oldest, so the story is read in order.
+ * The Tonight card, or null when nothing unread is waiting. Only entries the [filter] shows count. An entry left
+ * partway comes first, as "Continue reading"; of several, the one opened last (#229). Otherwise one waiting entry is
+ * named by when it arrived; several (or Read freely, where nothing "arrives") say "Read now" and open the oldest, so
+ * the story is read in order.
  */
 fun tonightCard(story: Story, user: UserState, settings: ReadingSettings, now: Instant, zone: ZoneId, filter: EntryFilter): TonightCard? {
-    val unread = readingOrder(story, user, settings, now, zone, filter).filter { user.progressOf(it.id).readAtMillis == null }
-    val first = unread.firstOrNull() ?: return null
+    val unread = readingOrder(story, user, settings, now, zone, filter).filter { !user.progressOf(it.id).isRead }
+    val started = unread.filter { user.progressOf(it.id).isStarted }.maxByOrNull { user.progressOf(it.id).readAtMillis ?: 0 }
+    val first = started ?: unread.firstOrNull() ?: return null
     val arrived = Arrivals.arrivesAt(first, settings, zone).takeIf { unread.size == 1 && settings.mode != ReadingMode.Free }
     return TonightCard(
-        heading = arrived?.let { arrivalHeading(it.atZone(zone), now.atZone(zone)) } ?: READ_NOW,
+        heading = if (started != null) CONTINUE else arrived?.let { arrivalHeading(it.atZone(zone), now.atZone(zone)) } ?: READ_NOW,
         waiting = unread.size,
         entryId = first.id,
-        authorName = story.authorOf(first, read = false),
+        authorName = story.authorOf(first, read = user.progressOf(first.id).readAtMillis != null),
         type = first.type,
         preview = first.preview,
+        started = started != null,
     )
 }

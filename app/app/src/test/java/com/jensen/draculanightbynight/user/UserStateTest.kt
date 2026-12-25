@@ -40,6 +40,21 @@ class UserStateTest {
     }
 
     @Test
+    fun entriesReadBeforeFinishingWasTrackedStayRead() {
+        val state = read("""{"mode": "free", "progress": {"a": {"readAtMillis": 5, "blockIndex": 3}}}""")
+        assertTrue(state.progressOf("a").isRead)
+        assertFalse(state.progressOf("a").isStarted)
+    }
+
+    @Test
+    fun anUnfinishedEntryIsStillUnfinishedAfterSavingAndLoading() {
+        val state = UserState(progress = mapOf("a" to EntryProgress(readAtMillis = 5, unfinished = true, blockIndex = 3)))
+        val again = read(write(state)).progressOf("a")
+        assertFalse(again.isRead)
+        assertTrue(again.isStarted)
+    }
+
+    @Test
     fun unknownDisplayValuesFallBackToTheirDefaults() {
         val state = read("""{"mode": "free", "textSize": "huge", "readingFont": "comic", "theme": "neon"}""")
         assertEquals(TextSize.NORMAL, state.textSize)

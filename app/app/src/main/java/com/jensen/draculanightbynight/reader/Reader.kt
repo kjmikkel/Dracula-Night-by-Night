@@ -82,6 +82,14 @@ fun savedPosition(firstVisibleItem: Int, offset: Int, itemHeight: Int): SavedPla
     else -> SavedPlace(firstVisibleItem - 1, offset, (offset.toLong() * 1000 / itemHeight).toInt().coerceIn(0, 999))
 }
 
+/**
+ * Whether the end of an entry is on screen: it can't be scrolled further ([more] is false), or its last item ([lastIndex]
+ * of [itemCount]) ends no more than [slack] pixels below the screen. The slack is the space under the last line, which
+ * nobody scrolls for (#229). A list that isn't laid out yet has no items, and no end either.
+ */
+fun endOnScreen(more: Boolean, lastIndex: Int, lastBottom: Int, itemCount: Int, screenBottom: Int, slack: Int): Boolean =
+    itemCount > 0 && (!more || lastIndex == itemCount - 1 && lastBottom <= screenBottom + slack)
+
 /** The pixels into an item [itemHeight] tall that a saved [permille] stands for. */
 fun offsetInto(itemHeight: Int, permille: Int): Int = (itemHeight.toLong() * permille / 1000).toInt()
 

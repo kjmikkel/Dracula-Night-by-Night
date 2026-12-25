@@ -28,6 +28,8 @@ data class TimelineRow(
     val place: String?,
     val preview: String,
     val unread: Boolean,
+    /** Unread because it was left partway (#229). */
+    val started: Boolean = false,
     val bookmarked: Boolean,
 )
 
@@ -54,13 +56,16 @@ data class TimelineState(
     val hiddenCount: Int = 0,
     /** The card that leads straight into what has arrived; null when nothing unread is waiting. */
     val tonight: TonightCard? = null,
-    /** Entries in the whole story not yet read, whatever the filter shows. */
+    /** Entries in the whole story not yet read to the end, whatever the filter shows. */
     val unreadCount: Int = 0,
     /** The voices the filter sheet offers: only those the reader has met (#220). */
     val voices: List<Voice> = listOf(Voice.OTHERS),
 ) {
     /** Every entry has been read: the only time the end card says so (#189). */
     val allRead: Boolean get() = unreadCount == 0
+
+    /** A card above the list asks something of the reader: an entry to read, or whether to begin again. */
+    val cardWaiting: Boolean get() = tonight != null || seasonPromptDue
 }
 
 /** One entry as a list row; the timeline and the bookmarks list build rows the same way. */
@@ -74,7 +79,8 @@ fun timelineRow(story: Story, user: UserState, entry: Entry): TimelineRow {
         timeEstimated = entry.timeEstimated && !entry.undated,
         place = entry.place,
         preview = entry.preview,
-        unread = progress.readAtMillis == null,
+        unread = !progress.isRead,
+        started = progress.isStarted,
         bookmarked = progress.bookmarked,
     )
 }
@@ -111,14 +117,15 @@ fun buildTimeline(
         filter = filter,
         hiddenCount = unlocked.size - shown.size,
         tonight = tonightCard(story, user, settings, now, zone, filter),
-        unreadCount = story.entries.count { user.progressOf(it.id).readAtMillis == null },
+        unreadCount = story.entries.count { !user.progressOf(it.id).isRead },
         voices = metVoices(story, user),
     )
 }
 
 /**
  * The list item the timeline opens at: the item just above the first unread entry (its day's header when it is the
- * day's first row), or the top when nothing is unread. The list has one header item per day, then its rows.
+ * day's first row), or the newest entry when nothing is unread, with the Next card after it (#230). The list has one
+ * header item per day, then its rows.
  */
 fun openingItem(state: TimelineState): Int {
     var index = 0
@@ -129,7 +136,17 @@ fun openingItem(state: TimelineState): Int {
             index++
         }
     }
-    return 0
+    return (index - 1).coerceAtLeast(0)
+}
+
+/**
+ * The list item the timeline opens at. With [cardsInList] the pinned cards are the list's first item: it opens there
+ * when one of them is waiting for the reader, and otherwise where it would without them.
+ */
+fun openingPosition(state: TimelineState, cardsInList: Boolean): Int = when {
+    !cardsInList -> openingItem(state)
+    state.cardWaiting || state.days.isEmpty() -> 0
+    else -> openingItem(state) + 1
 }
 
 /**

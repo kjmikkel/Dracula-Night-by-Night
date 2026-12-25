@@ -168,6 +168,16 @@ val cases: List<Case> = listOf(
         seed = { tempo(); arrived().dropLast(1).forEach { id -> users.markRead(id) } },
         expect = Expectations(headings = timelineHeadings, cardTag = "tonight-card"),
     ) { Timeline(it) },
+    // The newest entry left partway: "Continue reading" on the card, a ring on its row (#229).
+    Case(
+        "timeline-unfinished", setOf("TimelineScreen"), ready = "Continue reading",
+        seed = {
+            tempo()
+            arrived().dropLast(1).forEach { id -> users.markRead(id) }
+            arrived().last().let { id -> users.markOpened(id); users.savePosition(id, 2, 0, 0) }
+        },
+        expect = Expectations(headings = listOf("Dracula Night by Night", "Continue reading"), cardTag = "tonight-card"),
+    ) { Timeline(it) },
     Case(
         "timeline-filtered", setOf("TimelineScreen"), ready = "Filtered",
         seed = { tempo(); users.setFilter(EntryFilter(voices = setOf(Voice.JONATHAN))) },

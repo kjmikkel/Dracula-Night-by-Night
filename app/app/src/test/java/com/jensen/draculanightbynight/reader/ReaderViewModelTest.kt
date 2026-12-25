@@ -160,6 +160,16 @@ class ReaderViewModelTest {
     }
 
     @Test
+    fun aSettledPageIsReadOnlyOnceItsEndIsReached() = runTest {
+        val (viewModel, users) = openFiltered("may04", filtered = false)
+        viewModel.onPageSettled("may04")
+        val opened = users.state.first { it.progressOf("may04").readAtMillis != null }
+        assertEquals("only opened", false, opened.progressOf("may04").isRead)
+        viewModel.onEndReached("may04")
+        users.state.first { it.progressOf("may04").isRead } // never comes if the end isn't recorded
+    }
+
+    @Test
     fun theSwitchKeepsTheCurrentEntry() = runTest {
         val (viewModel, _) = openFiltered("may04", filtered = true)
         assertEquals(listOf("may04", "may09"), viewModel.ready().pager.pages)
