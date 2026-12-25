@@ -1,7 +1,9 @@
 package com.jensen.draculanightbynight.settings
 
 import com.jensen.draculanightbynight.content.Story
+import com.jensen.draculanightbynight.domain.Arrivals
 import com.jensen.draculanightbynight.domain.ReadingMode
+import com.jensen.draculanightbynight.domain.ReadingSettings
 import com.jensen.draculanightbynight.domain.modeTitle
 import com.jensen.draculanightbynight.domain.calendarArrivals
 import com.jensen.draculanightbynight.domain.firstEntryIsClose
@@ -44,6 +46,10 @@ data class SettingsState(
     /** Entries On the actual days would unlock at once today, out of [total], for the mode dialog (#193). */
     val calendarArrived: Int = 0,
     val total: Int = 0,
+    /** The day the reader paused the story, in their zone; null while it runs. */
+    val pausedOn: LocalDate? = null,
+    /** In the same tempo, running, with something still to arrive. */
+    val canPause: Boolean = false,
 )
 
 /** What the "Keep a copy up to date" row says (#205); [paused] after a save that could not be read ([UserState.saveLost]). */
@@ -62,10 +68,12 @@ fun modeLabel(mode: ReadingMode): String = when (mode) {
 }
 
 fun buildSettings(story: Story, user: UserState, now: ZonedDateTime): SettingsState {
-    val mode = user.readingMode ?: ReadingMode.Free
+    val settings = user.settings ?: ReadingSettings(ReadingMode.Free)
+    val mode = settings.mode
     val today = now.toLocalDate()
     val tempoStart = (mode as? ReadingMode.SameTempo)?.startDate
     val first = story.firstTimedEntry
+    val paused = settings.heldAt != null
     return SettingsState(
         mode = mode,
         modeLabel = modeLabel(mode),
@@ -73,7 +81,7 @@ fun buildSettings(story: Story, user: UserState, now: ZonedDateTime): SettingsSt
         tempoStart = tempoStart,
         ahead = Duration.ofMinutes(user.skipAheadMinutes),
         storyDays = story.entries.map { it.date }.distinct(),
-        offerStartTomorrow = tempoStart == today && firstEntryIsClose(story, today, now.toInstant(), now.zone),
+        offerStartTomorrow = !paused && tempoStart == today && firstEntryIsClose(story, today, now.toInstant(), now.zone),
         firstEntryAuthor = first?.let { story.authorOf(it, read = false) },
         firstEntryTime = first?.time,
         bookmarks = user.progress.values.count { it.bookmarked },
@@ -86,5 +94,7 @@ fun buildSettings(story: Story, user: UserState, now: ZonedDateTime): SettingsSt
         skipRepeatedDates = user.skipRepeatedDates,
         calendarArrived = calendarArrivals(story.entries, now.toInstant(), now.zone),
         total = story.entries.size,
+        pausedOn = settings.heldAt?.atZone(now.zone)?.toLocalDate(),
+        canPause = !paused && tempoStart != null && Arrivals.nextAfter(story, user, settings, now.toInstant(), now.zone) != null,
     )
 }

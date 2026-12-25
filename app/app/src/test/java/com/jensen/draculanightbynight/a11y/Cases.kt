@@ -289,6 +289,10 @@ val cases: List<Case> = listOf(
             toggles = listOf("Skip repeated dates", "Hide “From … to …” in letters and telegrams"),
         ),
     ) { Settings(it) },
+    Case(
+        "settings-paused", setOf("SettingsScreen"), ready = "Resume the story",
+        seed = { tempo(); users.pause() },
+    ) { Settings(it) },
     Case("settings-mode", setOf("ModeDialog"), ready = "How to read", open = { tap("Mode") }) { Settings(it) },
     Case("settings-start-date", setOf("SettingsScreen"), ready = "Choose", open = { tap("Start date") }) { Settings(it) },
     Case("settings-skip-day", setOf("SettingsScreen"), ready = "Cancel", open = { tap("Skip to a day") }) { Settings(it) },
