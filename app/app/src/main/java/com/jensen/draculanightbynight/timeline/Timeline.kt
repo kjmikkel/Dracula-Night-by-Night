@@ -44,8 +44,6 @@ data class TimelineState(
     val days: List<TimelineDay>,
     val next: NextTeaser?,
     val firstUnreadId: String?,
-    val unlockedCount: Int,
-    val total: Int,
     /** How far ahead of real time the reader is (zero in real time). */
     val skipAhead: Duration = Duration.ZERO,
     /** Nothing is left to arrive: the end card replaces the Next card. */
@@ -112,8 +110,6 @@ fun buildTimeline(
         days = days,
         next = next,
         firstUnreadId = rows.firstOrNull { it.second.unread }?.second?.id,
-        unlockedCount = unlocked.size,
-        total = story.entries.size,
         skipAhead = settings.skipAhead,
         finished = next == null,
         seasonPromptDue = SeasonPrompt.isDue(user, now.atZone(zone).toLocalDate()),
