@@ -40,7 +40,7 @@ clean, modern codebase that serves as a portfolio piece.
 |---|---|
 | **Calendar** | `entry.date` with the year replaced by the current season year, at `entry.time`, user's zone |
 | **Same tempo** | `startDate + (entry.date − 1893-05-03)` days, at `entry.time`, user's zone |
-| **Read freely** | always unlocked; story order |
+| **Read freely** | always unlocked; story order (by date, not as printed; Welcome and the mode dialog say so, #233) |
 
 - Season = 3 May – 6 Nov. The *season year* is stored when Calendar mode is
   chosen: the current year if chosen on or before 6 Nov, else the next year.

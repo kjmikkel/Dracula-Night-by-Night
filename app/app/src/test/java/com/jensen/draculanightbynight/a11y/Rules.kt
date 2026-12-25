@@ -23,6 +23,8 @@ data class Expectations(
     val words: List<Pair<String, String>> = emptyList(),
     /** Test tag of the Tonight card, whose TalkBack stops are counted. */
     val cardTag: String? = null,
+    /** Buttons on that card. Each has to be a stop of its own, on top of the heading and the summary. */
+    val cardButtons: Int = 1,
     /** Texts that must not show anywhere on the screen: people or voices the reader hasn't met yet (#220). */
     val unmet: List<String> = emptyList(),
 )
@@ -30,7 +32,8 @@ data class Expectations(
 /** One rule broken by one node, named by what TalkBack would read, never by position. */
 data class Finding(val rule: String, val node: String)
 
-private const val MAX_CARD_STOPS = 3
+/** The Tonight card's heading and its summary, read as one. */
+private const val CARD_TEXT_STOPS = 2
 
 /** The widest a line of text may run, in characters (WCAG 1.4.8, #221). */
 private const val MAX_LINE_CHARS = 80
@@ -115,7 +118,7 @@ fun checkRules(merged: SemanticsNode, unmerged: SemanticsNode, expect: Expectati
         expect.cardTag?.let { tag ->
             val card = nodes.firstOrNull { it.config.getOrNull(SemanticsProperties.TestTag) == tag }
             val stops = card?.descendants()?.count { it.isClickable() || it.label().isNotBlank() } ?: 0
-            if (stops > MAX_CARD_STOPS) add(Finding("card-stops", "$tag: $stops stops"))
+            if (stops > CARD_TEXT_STOPS + expect.cardButtons) add(Finding("card-stops", "$tag: $stops stops"))
         }
     }
 }

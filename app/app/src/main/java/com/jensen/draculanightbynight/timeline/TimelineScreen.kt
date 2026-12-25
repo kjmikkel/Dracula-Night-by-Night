@@ -3,6 +3,7 @@ package com.jensen.draculanightbynight.timeline
 import kotlinx.coroutines.flow.drop
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.animation.animateContentSize
 import com.jensen.draculanightbynight.ui.largeText
 import com.jensen.draculanightbynight.ui.focusRings
@@ -13,6 +14,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -69,8 +71,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jensen.draculanightbynight.R
 import com.jensen.draculanightbynight.content.Dates
 import com.jensen.draculanightbynight.content.typeLabel
+import com.jensen.draculanightbynight.domain.CatchUp
 import com.jensen.draculanightbynight.domain.EntryFilter
 import com.jensen.draculanightbynight.domain.ReadingMode
+import com.jensen.draculanightbynight.domain.carryOnText
 import com.jensen.draculanightbynight.ui.Ornament
 import com.jensen.draculanightbynight.ui.StartOverDialog
 
@@ -90,6 +94,7 @@ fun TimelineScreen(
     var startingOver by rememberSaveable { mutableStateOf(false) }
     var confirmingSkip by rememberSaveable { mutableStateOf(false) }
     var filtering by rememberSaveable { mutableStateOf(false) }
+    var carryingOn by rememberSaveable { mutableStateOf(false) }
     val filter = (ui as? TimelineUi.Ready)?.timeline?.filter ?: EntryFilter()
 
     Scaffold(
@@ -121,6 +126,7 @@ fun TimelineScreen(
                     // The first skip explains itself; once ahead, further skips need no confirmation.
                     onReadItNow = { if (state.timeline.skipAhead.isZero) confirmingSkip = true else viewModel.readItNow() },
                     onBackToRealTime = viewModel::backToRealTime,
+                    onCarryOn = { carryingOn = true },
                     onStartOver = { startingOver = true },
                     onNotNow = viewModel::dismissSeasonPrompt,
                     selectedId = selectedId,
@@ -140,6 +146,14 @@ fun TimelineScreen(
                         },
                         dismissButton = { TextButton(onClick = { confirmingSkip = false }) { Text("Cancel") } },
                     )
+                }
+                if (carryingOn) {
+                    state.timeline.catchUp?.let { plan ->
+                        CarryOnDialog(plan, onDismiss = { carryingOn = false }) {
+                            viewModel.carryOn()
+                            carryingOn = false
+                        }
+                    }
                 }
                 if (filtering) {
                     FilterSheet(state.timeline.filter, state.timeline.voices, viewModel::toggleVoice, viewModel::toggleType, viewModel::clearFilter) { filtering = false }
@@ -167,6 +181,7 @@ private fun Timeline(
     onOpen: (String) -> Unit,
     onReadItNow: () -> Unit,
     onBackToRealTime: () -> Unit,
+    onCarryOn: () -> Unit,
     onStartOver: () -> Unit,
     onNotNow: () -> Unit,
     onClearFilter: () -> Unit,
@@ -236,7 +251,7 @@ private fun Timeline(
     val shrink = cardsShrunk && !cardsInList
     val cards: @Composable () -> Unit = {
         if (large) AppTitle(Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
-        state.tonight?.let { if (shrink) TonightStrip(it, onOpen) else TonightCardView(it, onOpen) }
+        state.tonight?.let { if (shrink) TonightStrip(it, onOpen) else TonightCardView(it, onOpen, onCarryOn.takeIf { state.catchUp != null }) }
         if (!shrink && state.seasonPromptDue) SeasonCard(onStartOver, onNotNow)
         if (!shrink && !state.skipAhead.isZero) AheadBanner(state, onBackToRealTime)
         if (state.filter.isActive) FilteredLine(state, onClearFilter, oneLine = shrink)
@@ -261,8 +276,22 @@ private fun AppTitle(modifier: Modifier = Modifier) {
 /** Below this window height the pinned cards become the first item of the list. */
 private const val SHORT_WINDOW_DP = 480
 
+/** Says what moving the story does before it does it: entries that have arrived lock again (#231). */
 @Composable
-private fun TonightCardView(card: TonightCard, onOpen: (String) -> Unit) {
+private fun CarryOnDialog(plan: CatchUp, onDismiss: () -> Unit, onCarryOn: () -> Unit) {
+    AlertDialog(
+        modifier = Modifier.focusRings(),
+        onDismissRequest = onDismiss,
+        title = { Text("Carry on from here?") },
+        text = { Text(carryOnText(plan), Modifier.verticalScroll(rememberScrollState())) },
+        confirmButton = { TextButton(onClick = onCarryOn) { Text("Carry on") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    )
+}
+
+/** [onCarryOn] is set when several days were missed and the story can be moved to today. */
+@Composable
+private fun TonightCardView(card: TonightCard, onOpen: (String) -> Unit, onCarryOn: (() -> Unit)?) {
     // The tag lets the accessibility ratchet count the card's TalkBack stops.
     Card(Modifier.testTag("tonight-card").fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
         Column(Modifier.padding(16.dp)) {
@@ -274,7 +303,10 @@ private fun TonightCardView(card: TonightCard, onOpen: (String) -> Unit) {
                 Text("$what · ${card.minutes} min", Modifier.semantics { contentDescription = "$what · ${spokenMinutes(card.minutes)}" }, style = MaterialTheme.typography.labelLarge)
                 Text(card.preview, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
-            ReadButton(card, onOpen, Modifier.padding(top = 8.dp))
+            FlowRow(Modifier.padding(top = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                ReadButton(card, onOpen)
+                onCarryOn?.let { TextButton(onClick = it) { Text("Carry on from here") } }
+            }
         }
     }
 }

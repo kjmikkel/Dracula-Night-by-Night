@@ -26,5 +26,5 @@ fun modeDescription(mode: ReadingMode, today: LocalDate): String = when (mode) {
         val waits = today.isBefore(UnlockSchedule.STORY_START.withYear(mode.seasonYear))
         "Each entry arrives on its own date, 3 May – 6 November ${mode.seasonYear}." + if (waits) " Nothing unlocks until 3 May." else ""
     }
-    ReadingMode.Free -> "Every entry, now."
+    ReadingMode.Free -> "Every entry, now. They follow the dates, not the order of the printed book."
 }

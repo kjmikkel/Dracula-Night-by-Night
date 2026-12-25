@@ -8,6 +8,7 @@ import com.jensen.draculanightbynight.domain.EntryFilter
 import com.jensen.draculanightbynight.domain.Voice
 import com.jensen.draculanightbynight.domain.ReadingMode
 import com.jensen.draculanightbynight.domain.SkipAhead
+import com.jensen.draculanightbynight.domain.catchUp
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -49,6 +50,16 @@ class TimelineViewModel(private val app: AppContainer) : ViewModel() {
 
     fun backToRealTime() {
         viewModelScope.launch { app.users.setSkipAhead(0) }
+    }
+
+    /** "Carry on from here": worked out again now, since the dialog may have been open past midnight. */
+    fun carryOn() {
+        viewModelScope.launch {
+            val user = app.users.state.first()
+            val settings = user.settings ?: return@launch
+            val now = app.time.now()
+            catchUp(app.stories.story(), user, settings, now.toInstant(), now.zone)?.let { app.users.setTempoStart(it.startDate) }
+        }
     }
 
     /** Start over from the end card or the new-season card; either way this year's season prompt is answered. */

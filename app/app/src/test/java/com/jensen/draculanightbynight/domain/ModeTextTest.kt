@@ -35,5 +35,6 @@ class ModeTextTest {
     }
 
     @Test
-    fun readingFreelyIsEverythingNow() = assertEquals("Every entry, now.", describe(ReadingMode.Free))
+    fun readingFreelyIsEverythingNowInOrderOfDate() =
+        assertEquals("Every entry, now. They follow the dates, not the order of the printed book.", describe(ReadingMode.Free))
 }

@@ -35,7 +35,7 @@ class ModeDialogTest {
             listOf(
                 listOf("In the same tempo", "Today is 3 May: entries arrive with the story's own gaps between them."),
                 listOf("On the actual days", "Each entry arrives on its own date, 3 May – 6 November 2026."),
-                listOf("Read freely", "Every entry, now."),
+                listOf("Read freely", "Every entry, now. They follow the dates, not the order of the printed book."),
             ),
             options,
         )

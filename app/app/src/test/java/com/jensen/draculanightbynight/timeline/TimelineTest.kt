@@ -38,15 +38,13 @@ class TimelineTest {
     fun unlockedEntriesAreGroupedByStoryDay() {
         val t = timeline("2026-10-16T12:00:00Z") // day 3 at noon: 3 May, 4 May, 5 May 10:00
         assertEquals(listOf(LocalDate.of(1893, 5, 3), LocalDate.of(1893, 5, 4), LocalDate.of(1893, 5, 5)), t.days.map { it.date })
-        assertEquals(3, t.unlockedCount)
-        assertEquals(4, t.total)
         assertEquals("Mina Harker", t.next?.authorName)
     }
 
     @Test
     fun readFreelyUnlocksEverythingAndHasNoTeaser() {
         val t = timeline("2000-01-01T00:00:00Z", settings = ReadingSettings(ReadingMode.Free))
-        assertEquals(4, t.unlockedCount)
+        assertEquals(4, t.days.sumOf { it.rows.size })
         assertNull(t.next)
     }
 
@@ -131,7 +129,6 @@ class TimelineTest {
         val t = buildTimeline(TestStory.small, UserState(), free, Instant.parse("2026-10-16T12:00:00Z"), utc, mina)
         assertEquals(listOf(LocalDate.of(1893, 5, 9)), t.days.map { it.date })
         assertEquals(3, t.hiddenCount)
-        assertEquals(4, t.unlockedCount)
         assertEquals(mina, t.filter)
     }
 
