@@ -6,12 +6,13 @@ import com.jensen.draculanightbynight.domain.EntryFilter
 import com.jensen.draculanightbynight.domain.Voice
 import com.jensen.draculanightbynight.domain.ReadingMode
 import com.jensen.draculanightbynight.domain.TimeSource
+import com.jensen.draculanightbynight.domain.resumed
 import com.jensen.draculanightbynight.domain.startedOver
 import kotlinx.coroutines.flow.Flow
 import java.time.LocalDate
 
 /**
- * Reads and writes the reader's saved state. Every change to the schedule (mode, start date, skip ahead,
+ * Reads and writes the reader's saved state. Every change to the schedule (mode, start date, pause, skip ahead,
  * turning notifications on, Start over) moves the notification baseline to now: entries that arrive because
  * of something the reader did are never announced afterwards.
  */
@@ -34,6 +35,19 @@ class UserRepository(private val store: DataStore<UserState>, private val time: 
 
     suspend fun setTempoStart(date: LocalDate) {
         store.updateData { it.withMode(ReadingMode.SameTempo(date)).copy(lastNotifiedAt = time.millis()) }
+    }
+
+    /** Pauses the story In the same tempo. Pausing again keeps the moment it was paused first. */
+    suspend fun pause() {
+        store.updateData { s ->
+            if (s.readingMode !is ReadingMode.SameTempo || s.pausedAt != null) s
+            else time.millis().let { now -> s.copy(pausedAt = now, lastNotifiedAt = now) }
+        }
+    }
+
+    /** Goes on from where the story was paused; see [resumed]. */
+    suspend fun resume() {
+        store.updateData { s -> if (s.pausedAt == null) s else s.resumed(time.now()).copy(lastNotifiedAt = time.millis()) }
     }
 
     /** Skip ahead (Read it now, Skip to a day) or, with 0, Back to real time. */
