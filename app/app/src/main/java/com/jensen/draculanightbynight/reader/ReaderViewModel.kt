@@ -22,8 +22,11 @@ import java.time.ZonedDateTime
 
 sealed interface ReaderUi {
     data object Loading : ReaderUi
-    /** Not readable yet; [arrivesAt] is when it will be (null for an entry that isn't in the story). */
-    data class Locked(val arrivesAt: ZonedDateTime?) : ReaderUi
+    /**
+     * Not readable yet; [arrivesAt] is when it will be (null for an entry that isn't in the story). In a [paused] story
+     * that time will move, so it is not shown.
+     */
+    data class Locked(val arrivesAt: ZonedDateTime?, val paused: Boolean = false) : ReaderUi
 
     /** [pages] holds the reader for the current page and its neighbours, the ones the pager can show. */
     data class Ready(val pager: ReaderPager, val pages: Map<String, ReaderState>) : ReaderUi {
@@ -32,7 +35,8 @@ sealed interface ReaderUi {
 }
 
 /** What the locked reader adds about when the entry arrives (#195). */
-fun lockedNote(arrivesAt: ZonedDateTime?): String? = arrivesAt?.let { "It arrives on ${it.format(Dates.WEEKDAY_TIME)}." }
+fun lockedNote(arrivesAt: ZonedDateTime?, paused: Boolean = false): String? =
+    arrivesAt?.let { if (paused) "It arrives after you resume." else "It arrives on ${it.format(Dates.WEEKDAY_TIME)}." }
 
 /**
  * @param ticks the current time and zone, re-emitted as time passes ([com.jensen.draculanightbynight.domain.TimeSource.ticks]).
@@ -70,7 +74,7 @@ class ReaderViewModel(
             val follows = Following.valueOf(followName)
             val settings = user.settings ?: return@combine ReaderUi.Loading
             val pager = buildPager(story, user, settings, now.toInstant(), now.zone, id, follows, switchable = canSwitch)
-                ?: return@combine ReaderUi.Locked(story.entry(id)?.let { Arrivals.arrivesAt(it, settings, now.zone) }?.atZone(now.zone))
+                ?: return@combine ReaderUi.Locked(story.entry(id)?.let { Arrivals.arrivesAt(it, settings, now.zone) }?.atZone(now.zone), paused = settings.heldAt != null)
             val window = pager.pages.subList((pager.index - NEIGHBOURS).coerceAtLeast(0), (pager.index + NEIGHBOURS + 1).coerceAtMost(pager.pages.size))
             val request = askedFor.takeIf { it.isNotEmpty() }?.let(::decodeOpenEntry)
             ReaderUi.Ready(pager, window.mapNotNull { story.entry(it) }.associate {

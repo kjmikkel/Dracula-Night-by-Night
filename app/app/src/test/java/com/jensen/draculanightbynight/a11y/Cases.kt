@@ -265,6 +265,15 @@ val cases: List<Case> = listOf(
         expect = Expectations(headings = listOf("Bookmarks"), groups = listOf(listOf("Story order", "Recently bookmarked"))),
     ) { Bookmarks(it) },
     Case(
+        "bookmarks-paused", setOf("BookmarksScreen"), ready = "arrives after you resume",
+        seed = { tempo(); users.toggleBookmark(JONATHAN_4_MAY); users.toggleBookmark(JONATHAN_8_MAY); users.pause() },
+    ) { Bookmarks(it) },
+    Case(
+        "read-now-dialog-paused", setOf("ReadNowDialog"), ready = "This entry arrives after you resume.",
+        seed = { tempo(); users.toggleBookmark(JONATHAN_8_MAY); users.pause() },
+        open = { tap("Locked") },
+    ) { Bookmarks(it) },
+    Case(
         "search", setOf("SearchScreen"), ready = "Find a name",
         expect = Expectations(headings = listOf("Search")),
     ) { Search(it) },
