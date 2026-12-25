@@ -26,6 +26,8 @@ import com.jensen.draculanightbynight.domain.UnlockSchedule
 import com.jensen.draculanightbynight.domain.Voice
 import com.jensen.draculanightbynight.reader.ReaderScreen
 import com.jensen.draculanightbynight.reader.ReaderViewModel
+import com.jensen.draculanightbynight.search.SearchScreen
+import com.jensen.draculanightbynight.search.SearchViewModel
 import com.jensen.draculanightbynight.settings.SettingsScreen
 import com.jensen.draculanightbynight.settings.SettingsViewModel
 import com.jensen.draculanightbynight.timeline.TimelineScreen
@@ -81,6 +83,9 @@ private const val JONATHAN_8_MAY = "1893-05-08-jonathan_harker-01"
 
 @Composable private fun Bookmarks(app: AppContainer) =
     BookmarksScreen(remember { BookmarksViewModel(app.stories, app.users, app.time.ticks()) }, onBack = {}, onOpen = {})
+
+@Composable private fun Search(app: AppContainer, typed: String = "") =
+    SearchScreen(remember { SearchViewModel(app.stories, app.users, app.time.ticks(), SavedStateHandle()).apply { type(typed) } }, onBack = {}, onOpen = { _, _ -> })
 
 @Composable private fun Settings(app: AppContainer) =
     SettingsScreen(remember { SettingsViewModel(app) }, onBack = {}, onAbout = {})
@@ -242,6 +247,14 @@ val cases: List<Case> = listOf(
         seed = { tempo(); users.toggleBookmark(JONATHAN_4_MAY); users.toggleBookmark(JONATHAN_8_MAY) },
         expect = Expectations(headings = listOf("Bookmarks"), groups = listOf(listOf("Story order", "Recently bookmarked"))),
     ) { Bookmarks(it) },
+    Case(
+        "search", setOf("SearchScreen"), ready = "Find a name",
+        expect = Expectations(headings = listOf("Search")),
+    ) { Search(it) },
+    Case(
+        "search-found", setOf("SearchScreen"), ready = "places in",
+        expect = Expectations(headings = listOf("Search", "3 May, 22:00 Jonathan Harker · Journal")),
+    ) { Search(it, "Bistritz") },
     Case(
         "read-now-dialog", setOf("ReadNowDialog"), ready = "Read it now?",
         seed = { tempo(); users.toggleBookmark(JONATHAN_8_MAY) },

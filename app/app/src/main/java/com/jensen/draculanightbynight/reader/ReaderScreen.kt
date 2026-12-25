@@ -302,14 +302,17 @@ private fun Body(reader: ReaderState, viewModel: ReaderViewModel, authorLine: Bo
     val listState = rememberLazyListState(startItem, startOffset)
     // The pixel offset is only a first guess: the block may be taller or shorter now (text size, font, screen). Once it
     // is laid out, move to the same share of it, and only then save, so the guess never overwrites the place (#200).
-    var placed by remember(reader.entry.id) { mutableStateOf(reader.startPermille == null || startItem == 0) }
-    LaunchedEffect(reader.entry.id) {
+    var placed by remember(reader.entry.id) { mutableStateOf(reader.asked == null && (reader.startPermille == null || startItem == 0)) }
+    LaunchedEffect(reader.entry.id, reader.asked) {
+        // Asked for a place of its own (a search result), even in an entry already open (#201).
+        if (reader.asked != null) placed = false
         if (placed) return@LaunchedEffect
         val permille = reader.startPermille ?: 0
         listState.scrollToItem(startItem)
         val height = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == startItem }?.size ?: 0
         listState.scrollToItem(startItem, offsetInto(height, permille))
         placed = true
+        if (reader.asked != null) viewModel.onPlaced()
     }
     fun save() {
         if (!placed) return

@@ -123,6 +123,17 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
   entries and scrolling stay as they were, and Tab still goes from the top bar straight to the text.
 - A limit of Compose: a selection dragged past what is on screen may leave out paragraphs that have scrolled away.
 
+## Search (#201)
+
+- A magnifying glass in the timeline's top bar opens Search, ready to type in. With four buttons there the app's name
+  takes two lines on a phone.
+- It searches the text of the entries that can be read already (`isReadable`), never one still to come, and doesn't
+  hint that there are more. Case, curly quotes and extra spaces make no difference; it starts at two letters.
+- Results come while typing, in story order: each entry with every paragraph that has the words, shown among the text
+  round them. A line above says how many there are, and TalkBack reads it out as it changes.
+- A result opens the reader at the words, not only at their paragraph: some run to several screens. It opens in the
+  split view too, even when that entry is already open there. Back returns to the results on a phone.
+
 ## Icon (C8)
 
 - Adaptive icon: foreground nib and blood drop inside the 66 dp safe zone, parchment background; monochrome
