@@ -115,6 +115,14 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
 - Uses the app clock (`ShiftableClock`), so time travel moves it; dates and weekdays in English (`Dates`).
 - Accessibility: heading marked as a heading; the Read button says "Read <author>, <type>".
 
+## Selecting text (#232)
+
+- A long press in the reader selects a word; the handles and Android's own toolbar do the rest (copy, translate, look
+  up, read aloud).
+- Only a long press: a double tap would also turn two quick swipes from the same spot into a selection. Swiping between
+  entries and scrolling stay as they were, and Tab still goes from the top bar straight to the text.
+- A limit of Compose: a selection dragged past what is on screen may leave out paragraphs that have scrolled away.
+
 ## Icon (C8)
 
 - Adaptive icon: foreground nib and blood drop inside the 66 dp safe zone, parchment background; monochrome

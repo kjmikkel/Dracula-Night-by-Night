@@ -3,6 +3,8 @@ package com.jensen.draculanightbynight.reader
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
+import androidx.compose.ui.platform.ViewConfiguration
 import androidx.compose.ui.platform.LocalLayoutDirection
 import com.jensen.draculanightbynight.ui.keyboardScroll
 import com.jensen.draculanightbynight.ui.largeText
@@ -22,7 +24,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.focusable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
@@ -43,6 +53,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.material3.MediumTopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -337,19 +348,53 @@ private fun Body(reader: ReaderState, viewModel: ReaderViewModel, authorLine: Bo
     // A skipped block stays as an empty item, so saved positions keep their blocks.
     val skip = reader.skipRepeatedDates ?: talkBackOn()
     val body = if (skip) reader.entry.body.map { it.withoutRepeat() } else reader.entry.body
-    // The text takes keyboard focus and scrolls with the arrow and page keys (#114).
-    LazyColumn(Modifier.fillMaxSize().keyboardScroll(listState).wrapContentWidth().then(column).padding(horizontal = 20.dp), state = listState) {
-        // One item with the header, so saved positions (item 0 is the header) mean the same at any text size.
-        item {
-            Column {
-                if (authorLine) Text(reader.authorName, Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
-                Header(reader)
+    // A long press selects words to copy, translate or look up (#232). The text takes keyboard focus, and scrolls with
+    // the arrow and page keys (#114).
+    SelectableText(Modifier.keyboardScroll(listState)) {
+        LazyColumn(Modifier.fillMaxSize().focusable().wrapContentWidth().then(column).padding(horizontal = 20.dp), state = listState) {
+            // One item with the header, so saved positions (item 0 is the header) mean the same at any text size.
+            item {
+                Column {
+                    if (authorLine) Text(reader.authorName, Modifier.padding(top = 12.dp).semantics { heading() }, style = MaterialTheme.typography.titleLarge)
+                    Header(reader)
+                }
+            }
+            itemsIndexed(body) { i, block ->
+                BlockText(block, atEdge = i == 0 || i == body.lastIndex, indent = indentsFirstLine(body, i), closeBelow = indentsFirstLine(body, i + 1))
             }
         }
-        itemsIndexed(body) { i, block ->
-            BlockText(block, atEdge = i == 0 || i == body.lastIndex, indent = indentsFirstLine(body, i), closeBelow = indentsFirstLine(body, i + 1))
+    }
+}
+
+/**
+ * Text to select from by long press (#232), without what a plain SelectionContainer does to a page one scrolls:
+ * - It takes two quick swipes from the same spot for a double tap, and selects a word instead of scrolling on. Here no
+ *   two taps are ever quick enough.
+ * - It takes focus itself, with nothing to show for it, so Tab would stop there before reaching the text (#114). Here
+ *   only a press lets it, which is when selecting needs it.
+ */
+@Composable
+private fun SelectableText(modifier: Modifier, text: @Composable () -> Unit) {
+    val config = LocalViewConfiguration.current
+    val longPressOnly = remember(config) {
+        object : ViewConfiguration by config {
+            override val doubleTapTimeoutMillis = 0L
         }
     }
+    var pressed by remember { mutableStateOf(false) }
+    var focused by remember { mutableStateOf(false) }
+    val focusByPress = Modifier
+        .pointerInput(Unit) {
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                pressed = true
+                do { val event = awaitPointerEvent(PointerEventPass.Final) } while (event.changes.any { it.pressed })
+                pressed = false
+            }
+        }
+        .focusProperties { canFocus = pressed || focused }
+        .onFocusChanged { focused = it.isFocused }
+    CompositionLocalProvider(LocalViewConfiguration provides longPressOnly) { SelectionContainer(modifier.then(focusByPress), text) }
 }
 
 @Composable
