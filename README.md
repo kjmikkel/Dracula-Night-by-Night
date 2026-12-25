@@ -80,6 +80,9 @@ pytest -q
 ruff check .
 ```
 
+`out/calendar.html`, written by hand, shows how many entries each day has. It loads `entries.json`, so serve it: run
+`python -m http.server -d out` in `data/` and open <http://localhost:8000/calendar.html>.
+
 Open `out/review.html` in a browser to check every entry's date, time and author by eye. Commit `out/*.json` with the
 change that caused it: CI builds the data again and fails if the committed files differ.
 
