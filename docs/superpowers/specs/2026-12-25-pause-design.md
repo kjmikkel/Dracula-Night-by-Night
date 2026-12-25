@@ -1,6 +1,6 @@
 # Dracula Night by Night — Pause the story
 
-**Status:** Approved by the owner · **Date:** 2026-12-25
+**Status:** Approved by the owner, implemented · **Date:** 2026-12-25
 **Builds on:** [App design](2026-10-14-app-design.md), [plan A](2026-10-15-app-plan-a-design.md) (skip ahead,
 notifications), [Carry on from here](2026-10-16-app-plan-c-design.md) (#231)
 **Replaces:** "There is no pause for a holiday" in plan C's Carry on section
@@ -70,7 +70,8 @@ Pausing and resuming ask for no confirmation: neither locks or loses anything.
 1. A pause remembers the moment it began. Until Resume, the schedule behaves as if it were still that moment.
 2. **Resume** moves the start date on by the number of whole days (24 hours by the clock on the wall) since then. So
    nothing locks, entries keep their time of day, and at most a day's entries are there at once. Paused 12 October
-   20:00 and resumed 19 October 08:00, the story continues from 13 October 08:00. After a pause shorter than a day the
+   20:00 and resumed 19 October 08:00, the story continues from 13 October 08:00. With a head start, the days are counted
+   from the point the reader had reached, so a clock change in between can't lock anything. After a pause shorter than a day the
    start date stays, and what was held back is there at once.
 3. Entries that arrive because of resuming are not announced, like those of every other change to the schedule.
 4. **Reading ahead still works while paused** ("Read it now", "Skip to a day", a locked bookmark), counted from the held

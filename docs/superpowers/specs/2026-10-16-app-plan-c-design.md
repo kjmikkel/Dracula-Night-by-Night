@@ -123,8 +123,8 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
 - It counts from the last entry opened (in story order), so one left out long ago doesn't pull the story back to it.
   Those left out stay readable.
 - Entries reached by skipping ahead were not missed: only what has arrived in real time counts. Carrying on ends the skip.
-- On the actual days has no such offer: its dates are the real ones. There is no pause for a holiday; coming back and
-  carrying on does the same.
+- On the actual days has no such offer: its dates are the real ones.
+- Stopping the story beforehand is [Pause the story](2026-12-25-pause-design.md). Carrying on isn't offered while paused.
 
 ## Selecting text (#232)
 
