@@ -11,7 +11,7 @@ app delivers them one by one, when they were written: Jonathan Harker's first en
 ## What it does
 
 - **Three ways to read.** *In the same tempo* starts the story on a day you choose and keeps its gaps; *On the actual
-  days* follows the calendar from 3 May to 6 November; *Read freely* opens everything at once.
+  days* follows the calendar from 3 May to 6 November; *Read freely* opens everything at once, in order of date.
 - **Tells you when an entry arrives,** if you want it to, and lets you read ahead when you can't wait.
 - **A reader made for the documents.** Diaries, letters, telegrams and cuttings each have their own look. Swipe
   between entries, and come back to the line where you stopped.

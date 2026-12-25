@@ -30,6 +30,8 @@ default costs more than asking a casual reader to switch something on.
 - Stoker's text stays unchanged; the pipeline marks, never cuts (#177).
 - "Skip repeated dates" and "Hide “From … to …” in letters" are both off by default (#177).
 - Who's who is a page of its own, outside the text, opened from the reader (#204).
+- Every mode follows the dates, although the printed book moves back and forth in time. Read freely says so where it is
+  chosen (#233).
 
 ## Situations
 
