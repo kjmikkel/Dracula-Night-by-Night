@@ -31,6 +31,8 @@ data class TimelineRow(
     /** Unread because it was left partway (#229). */
     val started: Boolean = false,
     val bookmarked: Boolean,
+    /** About how long the entry takes to read. */
+    val minutes: Int = 1,
 )
 
 data class TimelineDay(val date: LocalDate, val rows: List<TimelineRow>)
@@ -82,6 +84,7 @@ fun timelineRow(story: Story, user: UserState, entry: Entry): TimelineRow {
         unread = !progress.isRead,
         started = progress.isStarted,
         bookmarked = progress.bookmarked,
+        minutes = entry.readingMinutes,
     )
 }
 

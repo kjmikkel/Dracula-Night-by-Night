@@ -101,7 +101,9 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
     Examples: at 02:00, an entry from 20:00 the evening before is "This Evening"; at 07:00, an entry from 22:00
     two calendar days back is the night of the day before yesterday, so "<weekday> night"; an entry arriving at
     02:00 is "Tonight" until 06:00 and "Last night" after.
-  - The card shows the author and document type and the first line, and a **Read** button that opens it.
+  - The card shows the author, document type, reading time and first line, and a **Read** button that opens it.
+    The reading time (#202, on timeline rows too) is the entry's words at 238 a minute, at least "1 min"; TalkBack
+    says "5 minutes to read".
 - **Several unread entries:** heading "Read now", a line "N entries waiting", and a **Read** button that opens
   the **oldest** unread matching entry; the pager then carries on in story order.
 - **An entry left partway** (#229; opened and scrolled, but its end not reached) comes before both: heading
