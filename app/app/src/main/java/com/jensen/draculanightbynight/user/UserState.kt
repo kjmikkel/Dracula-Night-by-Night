@@ -23,13 +23,15 @@ private const val MODE_FREE = "free"
 /** Per-entry reading progress, keyed by the dataset's stable entry id. */
 @Serializable
 data class EntryProgress(
-    /** When the entry was first opened. From then on its people have been met and it stays readable. */
+    /** When the entry was first opened. From then on it stays readable and the filter offers its voice. */
     val readAtMillis: Long? = null,
     /**
      * Opened, but its end not reached yet (#229). Stored this way round so that entries from before it was tracked,
      * which lack it, stay read.
      */
     val unfinished: Boolean = false,
+    /** When its end was first reached; null for entries read before this was kept (#236). */
+    val finishedAtMillis: Long? = null,
     val blockIndex: Int = 0,
     val blockOffset: Int = 0,
     /**
@@ -41,8 +43,11 @@ data class EntryProgress(
     /** When the bookmark was made (app clock); null for bookmarks from before plan B. */
     val bookmarkedAtMillis: Long? = null,
 ) {
-    /** Read to the end: what the unread dot, the Tonight card and the end card go by. */
+    /** Read to the end: what the unread dot, the Tonight card, the end card and the who's who go by. */
     val isRead: Boolean get() = readAtMillis != null && !unfinished
+
+    /** When it was read to the end, as far as is known (when it was opened, for older entries); null if it wasn't. */
+    val readToEndAtMillis: Long? get() = if (isRead) finishedAtMillis ?: readAtMillis else null
 
     /** Left partway: opened and scrolled, but not finished. One left at its very top is simply unread. */
     val isStarted: Boolean get() = unfinished && (blockIndex > 0 || blockOffset > 0)

@@ -4,7 +4,7 @@ import com.jensen.draculanightbynight.content.Tie
 import com.jensen.draculanightbynight.content.WhosWho
 import com.jensen.draculanightbynight.user.EntryProgress
 
-/** A line of a profile, from entry [entryId]; [isNew] when read since the page was last opened. */
+/** A line of a profile, from entry [entryId]; [isNew] when that was read to its end since the page was last opened. */
 data class ShownLine(val text: String, val entryId: String, val isNew: Boolean)
 
 data class ShownPerson(val id: String, val name: String, val lines: List<ShownLine>) {
@@ -14,13 +14,13 @@ data class ShownPerson(val id: String, val name: String, val lines: List<ShownLi
 data class ShownGroup(val id: String, val name: String, val people: List<ShownPerson>)
 
 /**
- * The part of the who's who the reader may see (#204). Every line, name, group name and group move checks only its own
+ * The part of the who's who the reader may see (#204): what comes from entries read to their end (#236). Every line, name, group name and group move checks only its own
  * entry, so jumping ahead in Free mode never shows what a skipped entry said. A name or group falls back to the
  * person's first (the pipeline checks it comes no later than their earliest line). People show once a line does, and
  * groups once a person does. [seenAtMillis] is when the page was last opened; null (never) marks nothing new.
  */
 fun visibleWhosWho(ww: WhosWho, progress: Map<String, EntryProgress>, seenAtMillis: Long?): List<ShownGroup> {
-    fun readAt(entryId: String): Long? = progress[entryId]?.readAtMillis
+    fun readAt(entryId: String): Long? = progress[entryId]?.readToEndAtMillis
     fun List<Tie>.latest(): String? = lastOrNull { readAt(it.from) != null }?.value ?: firstOrNull()?.value
 
     val byGroup = ww.people.mapNotNull { person ->
