@@ -2,6 +2,7 @@ package com.jensen.draculanightbynight.settings
 
 import com.jensen.draculanightbynight.content.Story
 import com.jensen.draculanightbynight.domain.ReadingMode
+import com.jensen.draculanightbynight.domain.modeTitle
 import com.jensen.draculanightbynight.domain.calendarArrivals
 import com.jensen.draculanightbynight.domain.firstEntryIsClose
 import com.jensen.draculanightbynight.user.ReadingFont
@@ -56,9 +57,8 @@ fun copySummary(target: CopyTarget?, zone: ZoneId, paused: Boolean): String {
 }
 
 fun modeLabel(mode: ReadingMode): String = when (mode) {
-    is ReadingMode.Calendar -> "On the actual days (${mode.seasonYear})"
-    is ReadingMode.SameTempo -> "In the same tempo"
-    ReadingMode.Free -> "Read freely"
+    is ReadingMode.Calendar -> "${modeTitle(mode)} (${mode.seasonYear})"
+    else -> modeTitle(mode)
 }
 
 fun buildSettings(story: Story, user: UserState, now: ZonedDateTime): SettingsState {

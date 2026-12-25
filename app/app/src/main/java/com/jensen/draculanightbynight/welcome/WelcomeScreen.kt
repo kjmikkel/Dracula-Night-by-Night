@@ -36,7 +36,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.jensen.draculanightbynight.content.Dates
 import com.jensen.draculanightbynight.domain.ReadingMode
+import com.jensen.draculanightbynight.domain.modeDescription
+import com.jensen.draculanightbynight.domain.modeTitle
 import com.jensen.draculanightbynight.notify.rememberNotificationPermissionRequest
+import java.time.LocalDate
 
 private enum class Choice { CALENDAR, TEMPO, FREE }
 
@@ -53,7 +56,7 @@ fun WelcomeScreen(viewModel: WelcomeViewModel, onBegun: () -> Unit) {
     var tomorrow by rememberSaveable { mutableStateOf(false) }
     var notify by rememberSaveable { mutableStateOf(true) }
 
-    fun mode(): ReadingMode = when (choice) {
+    fun mode(of: Choice = choice): ReadingMode = when (of) {
         Choice.CALENDAR -> ReadingMode.Calendar(welcome.seasonYear)
         Choice.TEMPO -> ReadingMode.SameTempo(if (tomorrow && welcome.firstEntryClose) welcome.today.plusDays(1) else welcome.today)
         Choice.FREE -> ReadingMode.Free
@@ -75,9 +78,7 @@ fun WelcomeScreen(viewModel: WelcomeViewModel, onBegun: () -> Unit) {
             Text("How would you like to read?", Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             // One group, so TalkBack says "1 of 3". The start-day chips are a group of their own inside it.
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                ModeCard(choice == Choice.TEMPO, "In the same tempo", "Today is 3 May: entries arrive with the story's own gaps between them.") {
-                    choice = Choice.TEMPO
-                }
+                ModeCard(choice == Choice.TEMPO, mode(Choice.TEMPO), welcome.today) { choice = Choice.TEMPO }
                 if (choice == Choice.TEMPO && welcome.firstEntryClose && welcome.firstEntryTime != null) {
                     Column(Modifier.padding(start = 16.dp)) {
                         Text(
@@ -91,13 +92,8 @@ fun WelcomeScreen(viewModel: WelcomeViewModel, onBegun: () -> Unit) {
                         }
                     }
                 }
-                ModeCard(
-                    choice == Choice.CALENDAR,
-                    "On the actual days",
-                    "Each entry arrives on its own date, 3 May – 6 November ${welcome.seasonYear}." +
-                        if (welcome.calendarWaits) " Nothing unlocks until 3 May." else calendarBacklog(welcome)?.let { " $it" }.orEmpty(),
-                ) { choice = Choice.CALENDAR }
-                ModeCard(choice == Choice.FREE, "Read freely", "Every entry, now.") { choice = Choice.FREE }
+                ModeCard(choice == Choice.CALENDAR, mode(Choice.CALENDAR), welcome.today, extra = calendarBacklog(welcome)) { choice = Choice.CALENDAR }
+                ModeCard(choice == Choice.FREE, mode(Choice.FREE), welcome.today) { choice = Choice.FREE }
             }
 
             // The whole row is the switch, so it is one target for touch and for TalkBack.
@@ -117,7 +113,7 @@ fun WelcomeScreen(viewModel: WelcomeViewModel, onBegun: () -> Unit) {
 }
 
 @Composable
-private fun ModeCard(selected: Boolean, title: String, description: String, onSelect: () -> Unit) {
+private fun ModeCard(selected: Boolean, mode: ReadingMode, today: LocalDate, extra: String? = null, onSelect: () -> Unit) {
     OutlinedCard(
         Modifier.fillMaxWidth().selectable(selected = selected, role = Role.RadioButton, onClick = onSelect),
         border = BorderStroke(if (selected) 2.dp else 1.dp, if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline),
@@ -125,8 +121,8 @@ private fun ModeCard(selected: Boolean, title: String, description: String, onSe
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.Top) {
             RadioButton(selected = selected, onClick = null)
             Column(Modifier.padding(start = 12.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Text(description, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(modeTitle(mode), style = MaterialTheme.typography.titleMedium)
+                Text(listOfNotNull(modeDescription(mode, today), extra).joinToString(" "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
