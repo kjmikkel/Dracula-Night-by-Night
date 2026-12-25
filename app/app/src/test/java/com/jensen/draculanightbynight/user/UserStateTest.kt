@@ -11,12 +11,39 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.ByteArrayOutputStream
+import java.time.Instant
+import java.time.LocalDate
 
 class UserStateTest {
     private fun read(json: String): UserState = runBlocking { UserStateSerializer.readFrom(json.byteInputStream()) }
 
     private fun write(state: UserState): String =
         ByteArrayOutputStream().also { runBlocking { UserStateSerializer.writeTo(state, it) } }.toString(Charsets.UTF_8)
+
+    @Test
+    fun aFileFromBeforePausingIsNotPaused() {
+        val state = read("""{"mode": "tempo", "tempoStart": "2026-10-14"}""")
+        assertNull(state.pausedAt)
+        assertNull(state.settings!!.heldAt)
+    }
+
+    @Test
+    fun aPauseIsSavedAndHoldsTheSchedule() {
+        val state = read(write(UserState().withMode(ReadingMode.SameTempo(LocalDate.of(2026, 10, 14))).copy(pausedAt = 5_000)))
+        assertEquals(Instant.ofEpochMilli(5_000), state.settings!!.heldAt)
+    }
+
+    @Test
+    fun changingTheModeOrStartDateEndsThePause() {
+        listOf(ReadingMode.SameTempo(LocalDate.of(2026, 10, 1)), ReadingMode.Calendar(2026), ReadingMode.Free).forEach {
+            assertNull("$it", UserState(pausedAt = 1).withMode(it).pausedAt)
+        }
+    }
+
+    @Test
+    fun onlySameTempoIsHeld() {
+        assertNull(UserState().withMode(ReadingMode.Calendar(2026)).copy(pausedAt = 1).settings!!.heldAt)
+    }
 
     @Test
     fun aNewReaderHasNotBeenOnboarded() {

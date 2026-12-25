@@ -80,6 +80,10 @@ class CatchUpTest {
     }
 
     @Test
+    fun carryingOnIsNotOfferedWhilePaused() =
+        assertNull(plan("2026-10-06T22:00:00Z", settings = tempo.copy(heldAt = Instant.parse("2026-10-06T21:00:00Z"))))
+
+    @Test
     fun theOtherModesHaveNoSuchOffer() {
         assertNull(plan("2026-10-31T12:00:00Z", settings = ReadingSettings(ReadingMode.Calendar(2026))))
         assertNull(plan("2026-10-31T12:00:00Z", settings = ReadingSettings(ReadingMode.Free)))

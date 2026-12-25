@@ -14,6 +14,7 @@ import kotlinx.serialization.json.Json
 import java.io.InputStream
 import java.io.OutputStream
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 
 private const val MODE_CALENDAR = "calendar"
@@ -64,6 +65,8 @@ data class UserState(
     val seasonYear: Int? = null,
     val tempoStart: String? = null,
     val skipAheadMinutes: Long = 0,
+    /** When the reader paused the story (epoch milliseconds, Same tempo only); null while it runs. */
+    val pausedAt: Long? = null,
     val progress: Map<String, EntryProgress> = emptyMap(),
     val onboarded: Boolean = false,
     /** The reader wants notifications (Android may still block them). */
@@ -109,12 +112,16 @@ data class UserState(
         }
 
     val settings: ReadingSettings?
-        get() = readingMode?.let { ReadingSettings(it, Duration.ofMinutes(skipAheadMinutes)) }
+        get() = readingMode?.let { mode ->
+            val heldAt = pausedAt?.takeIf { mode is ReadingMode.SameTempo }?.let(Instant::ofEpochMilli)
+            ReadingSettings(mode, Duration.ofMinutes(skipAheadMinutes), heldAt)
+        }
 
+    /** Follows [newMode] from now on: at its own pace (no skip ahead) and running (no pause). */
     fun withMode(newMode: ReadingMode): UserState = when (newMode) {
-        is ReadingMode.Calendar -> copy(mode = MODE_CALENDAR, seasonYear = newMode.seasonYear, skipAheadMinutes = 0)
-        is ReadingMode.SameTempo -> copy(mode = MODE_TEMPO, tempoStart = newMode.startDate.toString(), skipAheadMinutes = 0)
-        ReadingMode.Free -> copy(mode = MODE_FREE, skipAheadMinutes = 0)
+        is ReadingMode.Calendar -> copy(mode = MODE_CALENDAR, seasonYear = newMode.seasonYear, skipAheadMinutes = 0, pausedAt = null)
+        is ReadingMode.SameTempo -> copy(mode = MODE_TEMPO, tempoStart = newMode.startDate.toString(), skipAheadMinutes = 0, pausedAt = null)
+        ReadingMode.Free -> copy(mode = MODE_FREE, skipAheadMinutes = 0, pausedAt = null)
     }
 
     /** The saved timeline filter; unknown names are dropped. */

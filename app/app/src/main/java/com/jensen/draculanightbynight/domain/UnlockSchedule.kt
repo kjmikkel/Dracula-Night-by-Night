@@ -20,7 +20,15 @@ sealed interface ReadingMode {
     data object Free : ReadingMode
 }
 
-data class ReadingSettings(val mode: ReadingMode, val skipAhead: Duration = Duration.ZERO)
+data class ReadingSettings(
+    val mode: ReadingMode,
+    val skipAhead: Duration = Duration.ZERO,
+    /** When the reader paused the story: the schedule stands still there. Null while it runs. */
+    val heldAt: Instant? = null,
+) {
+    /** The moment the schedule has got to at [now]: held at the pause, unless the clock was set back before it. */
+    fun storyNow(now: Instant): Instant = heldAt?.let { minOf(it, now) } ?: now
+}
 
 object UnlockSchedule {
     val STORY_START: LocalDate = LocalDate.of(1893, 5, 3)
@@ -47,7 +55,7 @@ object UnlockSchedule {
 
     fun isUnlocked(entry: Entry, settings: ReadingSettings, now: Instant, zone: ZoneId): Boolean {
         val at = unlockInstant(entry, settings.mode, zone) ?: return true
-        return !at.isAfter(now.plus(settings.skipAhead))
+        return !at.isAfter(settings.storyNow(now).plus(settings.skipAhead))
     }
 
     /** The season a reader choosing Calendar mode on [today] will follow: this year, or next year after 6 November. */
