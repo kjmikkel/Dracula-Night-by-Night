@@ -18,6 +18,7 @@ import com.jensen.draculanightbynight.ui.DraculaTheme
 import com.jensen.draculanightbynight.user.ReadingFont
 import com.jensen.draculanightbynight.user.TextSize
 import com.jensen.draculanightbynight.user.ThemeChoice
+import com.jensen.draculanightbynight.user.testStorage
 import java.time.Instant
 
 /**
@@ -80,5 +81,5 @@ fun testApp(): AppContainer {
     val own = object : android.content.ContextWrapper(context) {
         override fun getFilesDir(): java.io.File = files
     }
-    return AppContainer(own).also { it.clock.travelTo(FIXED_NOW) }
+    return AppContainer(own, testStorage(files)).also { it.clock.travelTo(FIXED_NOW) }
 }

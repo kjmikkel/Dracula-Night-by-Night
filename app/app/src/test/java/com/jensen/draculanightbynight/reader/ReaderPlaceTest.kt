@@ -46,8 +46,9 @@ class ReaderPlaceTest {
         // Past the save debounce, so the place the reader opened at is saved again.
         compose.mainClock.advanceTimeBy(2_000)
         compose.waitForIdle()
-        // The save itself runs in the app's scope, off the test's clock.
-        runCatching { compose.waitUntil(10_000) { runBlocking { app.users.state.first().progressOf(ENTRY).blockOffset > 0 } } }
+        // The save itself runs in the app's scope, off the test's clock. It waits behind markOpened, which needs the main
+        // thread: waitForIdle lets that run.
+        runCatching { compose.waitUntil(10_000) { compose.waitForIdle(); runBlocking { app.users.state.first().progressOf(ENTRY).blockOffset > 0 } } }
         val saved = runBlocking { app.users.state.first().progressOf(ENTRY) }
         return Triple(saved.blockIndex, saved.blockOffset, saved.blockPermille)
     }
