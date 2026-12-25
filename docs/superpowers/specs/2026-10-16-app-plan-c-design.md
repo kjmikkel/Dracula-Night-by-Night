@@ -104,6 +104,9 @@ readable. It is computed in pure Kotlin (`timeline/Tonight.kt`) and tested on th
   - The card shows the author and document type and the first line, and a **Read** button that opens it.
 - **Several unread entries:** heading "Read now", a line "N entries waiting", and a **Read** button that opens
   the **oldest** unread matching entry; the pager then carries on in story order.
+- **An entry left partway** (#229; opened and scrolled, but its end not reached) comes before both: heading
+  "Continue reading" and a **Continue** button. Of several, the one opened last. It still counts as waiting, and its
+  row on the timeline shows a ring instead of the unread dot.
 - **Nothing unread:** no card.
 - **Read freely** has no arrival times: the card is the "Read now" form with the oldest unread entry (or no card).
 - The boundaries 06/12/18/21 are constants in one place, easy to change.

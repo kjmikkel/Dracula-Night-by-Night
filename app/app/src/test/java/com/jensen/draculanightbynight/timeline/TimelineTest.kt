@@ -158,11 +158,48 @@ class TimelineTest {
     }
 
     @Test
-    fun aFilteredListOpensAtItsFirstUnreadMatchOrTheTop() {
+    fun aFilteredListOpensAtItsFirstUnreadMatchOrItsNewestEntry() {
         // Filtered to Mina: [9 May header, may09]
         assertEquals(0, openingItem(buildTimeline(TestStory.small, UserState(), free, Instant.parse("2026-10-16T12:00:00Z"), utc, mina)))
         val allRead = UserState(progress = mapOf("may09" to EntryProgress(readAtMillis = 1)))
-        assertEquals(0, openingItem(buildTimeline(TestStory.small, allRead, free, Instant.parse("2026-10-16T12:00:00Z"), utc, mina)))
+        assertEquals(1, openingItem(buildTimeline(TestStory.small, allRead, free, Instant.parse("2026-10-16T12:00:00Z"), utc, mina)))
+    }
+
+    private val everythingRead = UserState(progress = TestStory.small.entries.associate { it.id to EntryProgress(readAtMillis = 1) })
+
+    @Test
+    fun withNothingUnreadTheListOpensAtTheNewestEntry() {
+        // Items as above; may09 is item 7. The Next card or end card comes right after it.
+        assertEquals(7, openingItem(buildTimeline(TestStory.small, everythingRead, free, Instant.parse("2026-10-16T12:00:00Z"), utc)))
+        val nothingArrived = buildTimeline(TestStory.small, UserState(), tempo, Instant.parse("2026-10-01T12:00:00Z"), utc)
+        assertEquals(0, openingItem(nothingArrived))
+    }
+
+    @Test
+    fun withTheCardsInTheListItOpensAtThemOnlyWhenOneIsWaiting() {
+        val now = Instant.parse("2026-10-16T12:00:00Z")
+        val waiting = buildTimeline(TestStory.small, UserState(), free, now, utc)
+        assertEquals(0, openingPosition(waiting, cardsInList = true))
+        val caughtUp = buildTimeline(TestStory.small, everythingRead, free, now, utc)
+        assertEquals("the newest entry, after the cards item", 8, openingPosition(caughtUp, cardsInList = true))
+        assertEquals(7, openingPosition(caughtUp, cardsInList = false))
+        assertEquals("the season card", 0, openingPosition(caughtUp.copy(seasonPromptDue = true), cardsInList = true))
+        assertEquals("nothing to show yet", 0, openingPosition(caughtUp.copy(days = emptyList()), cardsInList = true))
+    }
+
+    @Test
+    fun anEntryLeftPartwayIsStillUnread() {
+        val now = Instant.parse("2026-10-16T12:00:00Z")
+        val user = everythingRead.updateProgress("may05") { it.copy(unfinished = true, blockIndex = 2) }
+        val t = buildTimeline(TestStory.small, user, free, now, utc)
+        val rows = t.days.flatMap { it.rows }.associateBy { it.id }
+        assertTrue(rows.getValue("may05").unread)
+        assertTrue(rows.getValue("may05").started)
+        assertFalse(rows.getValue("may04").unread)
+        assertFalse(rows.getValue("may04").started)
+        assertEquals("may05", t.firstUnreadId)
+        assertEquals(1, t.unreadCount)
+        assertFalse("the end card doesn't claim it", t.allRead)
     }
 
     @Test

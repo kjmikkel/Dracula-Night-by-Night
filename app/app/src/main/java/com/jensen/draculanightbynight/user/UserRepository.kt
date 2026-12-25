@@ -50,9 +50,14 @@ class UserRepository(private val store: DataStore<UserState>, private val time: 
         store.updateData { it.copy(lastNotifiedAt = maxOf(it.lastNotifiedAt ?: atMillis, atMillis)) }
     }
 
-    /** Records the first time an entry was opened; reopening keeps the original time. */
+    /** Records the first time an entry was opened; it is unfinished until [markRead]. Reopening changes nothing. */
+    suspend fun markOpened(id: String) {
+        store.updateData { s -> s.updateProgress(id) { p -> if (p.readAtMillis != null) p else p.copy(readAtMillis = time.millis(), unfinished = true) } }
+    }
+
+    /** Records that an entry has been read to its end; the time it was first opened is kept. */
     suspend fun markRead(id: String) {
-        store.updateData { s -> s.updateProgress(id) { p -> if (p.readAtMillis != null) p else p.copy(readAtMillis = time.millis()) } }
+        store.updateData { s -> s.updateProgress(id) { p -> p.copy(readAtMillis = p.readAtMillis ?: time.millis(), unfinished = false) } }
     }
 
     suspend fun savePosition(id: String, blockIndex: Int, blockOffset: Int, blockPermille: Int? = null) {

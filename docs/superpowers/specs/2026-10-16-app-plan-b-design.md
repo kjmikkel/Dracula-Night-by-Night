@@ -19,7 +19,7 @@ entries, as revised below.
 | B3 | **The filter only changes the timeline list.** The Next card, end card, ahead banner, season card, arrivals and notifications always use the whole story. A "Filtered" line says so. | New |
 | B4 | **The chips live in a bottom sheet** opened from a filter icon, not in a fixed row: with plan A's pinned cards a 14-chip row would take a third of the screen at large text. | Timeline "Filter chips" (placement) |
 | B5 | **The reader follows the filter it was opened with**, and a switch **[filter \| All]** (shown only while a filter is on) changes Previous, Next and swipe to the whole story and back. The switch belongs to that reading session; it never changes the saved filter. | Reader "swipe to previous/next unlocked entry" (made concrete) |
-| B6 | **Swipe is a pager whose pages follow the finger** (`HorizontalPager`); an entry is marked read only once its page has settled. | Reader "swipe", "opening marks read" (made concrete) |
+| B6 | **Swipe is a pager whose pages follow the finger** (`HorizontalPager`); an entry is marked read only once its page has settled (since #229: opened then, and read once its end has been on screen). | Reader "swipe", "opening marks read" (made concrete) |
 | B7 | **Bookmarks open from a bookmark icon in the timeline's top bar**, one tap, not an overflow menu. | Screens §4 "reached from the timeline overflow menu" |
 | B8 | **Bookmarks sort in story order or most recently bookmarked**, chosen with a saved switch; bookmarks made before plan B count as oldest. | New |
 | B9 | **A bookmark is removed from the list with its ★ button**, with Undo. | New |
@@ -77,7 +77,7 @@ Start over keeps `bookmarkedAtMillis` for the bookmarks it keeps.
   "Filtered: Jonathan, Letters · 41 hidden · Clear". *Clear* is its own button.
 - **Nothing matches:** "No entries match yet." with a *Clear filter* button, in place of the list. The Next
   card or end card still shows.
-- Opens scrolled to the first unread matching entry.
+- Opens scrolled to the first unread matching entry, or to the newest match when all are read (#230).
 - Opening an entry from a filtered list opens the reader with the filter (`reader/{id}?filtered=true`).
 
 ### Reader
@@ -92,7 +92,8 @@ Start over keeps `bookmarkedAtMillis` for the bookmarks it keeps.
   notifications, unfiltered timeline).
 - **Previous / Next** animate the pager. TalkBack labels say which order: "Next Jonathan entry", "Next entry in
   the story". At either end the button is disabled and the pager stops.
-- **Marking read** happens when a page settles. Scroll position is saved for the page being left and on pause,
+- **Marking read** happens when a page settles. (Since #229 that marks it *opened*; it is read once its end has
+  been on screen.) Scroll position is saved for the page being left and on pause,
   as today. The bookmark toggle in the top bar acts on the current page.
 - **Back** returns to where the reader was opened from (timeline or bookmarks); swiping adds no history.
 - `buildReader`'s own previous/next computation is replaced by `readingOrder`.

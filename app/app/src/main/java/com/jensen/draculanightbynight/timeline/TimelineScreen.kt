@@ -8,6 +8,7 @@ import com.jensen.draculanightbynight.ui.largeText
 import com.jensen.draculanightbynight.ui.focusRings
 import com.jensen.draculanightbynight.ui.notSpoken
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -170,7 +171,7 @@ private fun Timeline(
     modifier: Modifier = Modifier,
 ) {
     val listState = rememberLazyListState()
-    // Opens at the first unread entry, and again whenever the filter changes (the old position means nothing in
+    // Opens at the first unread entry (the newest one when all are read), and again whenever the filter changes (the old position means nothing in
     // the new list); otherwise the list stays where the reader left it.
     // On a short window (landscape, or large text) the cards join the list instead of crowding it out.
     // Measured in lines of text rather than dp, so large text counts as a short window too.
@@ -185,17 +186,19 @@ private fun Timeline(
     LaunchedEffect(state.filter) {
         val key = state.filter.summary
         if (anchoredFor != key) {
-            // With the cards in the list it opens at the top, so they show; the Tonight card leads to the first unread.
-            ownScroll { scrollToItem(if (cardsInList) 0 else openingItem(state)) }
+            // With the cards in the list it opens at the top while one is waiting, so it shows; the Tonight card leads
+            // to the first unread.
+            ownScroll { scrollToItem(openingPosition(state, cardsInList)) }
             cardsShrunk = false
             anchoredFor = key
         }
     }
     // Rotating into a short window moves the cards into the list, where the kept scroll position would leave them
-    // just above the screen: scroll up so they show, as when the timeline opens in a short window.
+    // just above the screen: scroll up so they show, as when the timeline opens in a short window. With no card waiting
+    // the reader keeps their place.
     var cardsWereInList by rememberSaveable { mutableStateOf(cardsInList) }
     LaunchedEffect(cardsInList) {
-        if (cardsInList && !cardsWereInList) {
+        if (cardsInList && !cardsWereInList && state.cardWaiting) {
             ownScroll { scrollToItem(0) }
             cardsShrunk = false
         }
@@ -309,10 +312,11 @@ private fun TonightStrip(card: TonightCard, onOpen: (String) -> Unit) {
 /** TalkBack names what Read opens, since the button's own text doesn't say. */
 @Composable
 private fun ReadButton(card: TonightCard, onOpen: (String) -> Unit, modifier: Modifier = Modifier) {
+    val verb = if (card.started) "Continue" else "Read"
     Button(
         onClick = { onOpen(card.entryId) },
-        modifier = modifier.semantics { contentDescription = "Read ${card.authorName}, ${typeLabel(card.type)}" },
-    ) { Text("Read", Modifier.notSpoken()) }
+        modifier = modifier.semantics { contentDescription = "$verb ${card.authorName}, ${typeLabel(card.type)}" },
+    ) { Text(verb, Modifier.notSpoken()) }
 }
 
 @Composable
@@ -390,7 +394,12 @@ private fun EntryRow(row: TimelineRow, selected: Boolean, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (row.unread) {
-                    Box(Modifier.size(8.dp).background(onSelected ?: MaterialTheme.colorScheme.primary, CircleShape).semantics { contentDescription = "Unread" })
+                    // A ring instead of a dot for an entry left partway (#229).
+                    val mark = onSelected ?: MaterialTheme.colorScheme.primary
+                    Box(
+                        Modifier.size(8.dp).then(if (row.started) Modifier.border(2.dp, mark, CircleShape) else Modifier.background(mark, CircleShape))
+                            .semantics { contentDescription = if (row.started) "Unfinished" else "Unread" },
+                    )
                 }
                 // Wraps rather than pushing the star off the edge at large text.
                 Text("${row.authorName} · ${typeLabel(row.type)}${row.place?.let { " · $it" } ?: ""}", Modifier.weight(1f, fill = false),

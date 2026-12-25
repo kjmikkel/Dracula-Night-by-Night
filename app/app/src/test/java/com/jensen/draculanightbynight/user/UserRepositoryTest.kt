@@ -102,6 +102,28 @@ class UserRepositoryTest {
     }
 
     @Test
+    fun anOpenedEntryIsNotReadUntilItsEndIsReached() = runTest {
+        val repo = repository()
+        repo.markOpened("a")
+        val opened = repo.state.first().progressOf("a")
+        assertEquals(Instant.parse("2026-10-14T18:00:00Z").toEpochMilli(), opened.readAtMillis)
+        assertFalse(opened.isRead)
+        clock.now = Instant.parse("2026-10-15T09:00:00Z")
+        repo.markRead("a")
+        val read = repo.state.first().progressOf("a")
+        assertTrue(read.isRead)
+        assertEquals("the time it was first opened", opened.readAtMillis, read.readAtMillis)
+    }
+
+    @Test
+    fun reopeningAReadEntryKeepsItRead() = runTest {
+        val repo = repository()
+        repo.markRead("a")
+        repo.markOpened("a")
+        assertTrue(repo.state.first().progressOf("a").isRead)
+    }
+
+    @Test
     fun positionAndBookmarkAreStoredPerEntry() = runTest {
         val repo = repository()
         repo.savePosition("a", 12, 340)

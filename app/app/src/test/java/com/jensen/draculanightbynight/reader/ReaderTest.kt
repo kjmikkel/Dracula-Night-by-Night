@@ -87,6 +87,17 @@ class ReaderTest {
     }
 
     @Test
+    fun theEndIsOnScreenWhenTheLastItemEndsThere() {
+        fun end(last: Int, bottom: Int, more: Boolean = true, items: Int = 5) = endOnScreen(more, last, bottom, items, screenBottom = 1000, slack = 20)
+        assertTrue(end(last = 4, bottom = 1000))
+        assertTrue("only the gap under the last line is left", end(last = 4, bottom = 1020))
+        assertFalse("a line is still below the screen", end(last = 4, bottom = 1021))
+        assertFalse("the last item isn't showing", end(last = 3, bottom = 900))
+        assertTrue("nothing more to scroll, though the last item is empty", end(last = 3, bottom = 1000, more = false))
+        assertFalse("not laid out yet", end(last = -1, bottom = 0, more = false, items = 0))
+    }
+
+    @Test
     fun onlyAParagraphThatFollowsAParagraphIsIndented() {
         // As in print (#179): the first paragraph, and one after a dateline, salutation, verse, note or break, starts flush.
         val roles = listOf(BlockRole.DATELINE, BlockRole.SALUTATION, BlockRole.PARA, BlockRole.PARA, BlockRole.VERSE,

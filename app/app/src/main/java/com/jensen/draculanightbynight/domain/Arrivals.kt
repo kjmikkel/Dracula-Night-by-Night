@@ -12,14 +12,14 @@ object Arrivals {
     fun arrivesAt(entry: Entry, settings: ReadingSettings, zone: ZoneId): Instant? =
         UnlockSchedule.unlockInstant(entry, settings.mode, zone)?.minus(settings.skipAhead)
 
-    /** Unread entries that arrive in (from, to], in story order. */
+    /** Entries not opened yet that arrive in (from, to], in story order. */
     fun between(story: Story, user: UserState, settings: ReadingSettings, from: Instant, to: Instant, zone: ZoneId): List<Entry> =
         story.entries.filter { entry ->
             val at = arrivesAt(entry, settings, zone)
             at != null && at.isAfter(from) && !at.isAfter(to) && user.progressOf(entry.id).readAtMillis == null
         }
 
-    /** The next instant after [now] at which an unread entry arrives; null in Read freely or when nothing is left. */
+    /** The next instant after [now] at which an entry not opened yet arrives; null in Read freely or when nothing is left. */
     fun nextAfter(story: Story, user: UserState, settings: ReadingSettings, now: Instant, zone: ZoneId): Instant? =
         story.entries
             .filter { user.progressOf(it.id).readAtMillis == null }

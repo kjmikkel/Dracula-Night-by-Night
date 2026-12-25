@@ -83,10 +83,13 @@ import androidx.compose.ui.platform.testTag
 import com.jensen.draculanightbynight.ui.TelegramStyle
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private const val SAVE_DEBOUNCE_MILLIS = 500L
 private val NEWSPAPER_COLUMN = 520.dp
+/** How far below the screen an entry may still go on and count as read to the end: the gap under its last line. */
+private val END_SLACK = 24.dp
 /**
  * The widest the text column runs, in ems of the story text, so it holds at any text size: well under 80 characters
  * a line (WCAG 1.4.8), where a landscape phone or a tablet would otherwise give 140 (#221).
@@ -160,7 +163,7 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
     // restored index could point at another entry once new ones have arrived.
     val pagerState = remember { PagerState(ready.pager.index) { latest.pager.pages.size } }
     val scope = rememberCoroutineScope()
-    // Only the page the reader comes to rest on is current and counts as read; pages dragged past do not.
+    // Only the page the reader comes to rest on is current and counts as opened; pages dragged past do not.
     LaunchedEffect(pagerState) {
         snapshotFlow { pagerState.settledPage }.collect { page -> latest.pager.pages.getOrNull(page)?.let(viewModel::onPageSettled) }
     }
@@ -220,7 +223,7 @@ private fun Pages(ready: ReaderUi.Ready, viewModel: ReaderViewModel, onBack: () 
                 if (shown == null) {
                     Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
                 } else {
-                    Body(shown, viewModel, authorLine = large)
+                    Body(shown, viewModel, authorLine = large, current = shown.entry.id == reader.entry.id)
                 }
             }
             BottomAppBar {
@@ -267,7 +270,7 @@ private fun FollowSwitch(filterLabel: String, following: Following, onFollow: (F
 
 @OptIn(FlowPreview::class)
 @Composable
-private fun Body(reader: ReaderState, viewModel: ReaderViewModel, authorLine: Boolean) {
+private fun Body(reader: ReaderState, viewModel: ReaderViewModel, authorLine: Boolean, current: Boolean) {
     val (startItem, startOffset) = listPosition(reader.startBlock, reader.startOffset)
     val listState = rememberLazyListState(startItem, startOffset)
     // The pixel offset is only a first guess: the block may be taller or shorter now (text size, font, screen). Once it
@@ -297,6 +300,19 @@ private fun Body(reader: ReaderState, viewModel: ReaderViewModel, authorLine: Bo
     LifecycleEventEffect(Lifecycle.Event.ON_PAUSE) { save() }
     DisposableEffect(reader.entry.id) {
         onDispose { save() }
+    }
+    // Read once its end has been on screen (#229). Not for a neighbour only peeked at while the page is dragged, and not
+    // while the opening place is still a guess, which could overshoot to the end.
+    if (current) {
+        val slack = with(LocalDensity.current) { END_SLACK.roundToPx() }
+        LaunchedEffect(reader.entry.id) {
+            snapshotFlow {
+                val shown = listState.layoutInfo
+                val last = shown.visibleItemsInfo.lastOrNull()
+                placed && last != null && endOnScreen(listState.canScrollForward, last.index, last.offset + last.size, shown.totalItemsCount, shown.viewportEndOffset, slack)
+            }.first { it }
+            viewModel.onEndReached(reader.entry.id)
+        }
     }
     // A newspaper is set in a narrower column, as in print; everything else in a column a reader can follow.
     val measure = with(LocalDensity.current) { (MaterialTheme.typography.bodyLarge.fontSize * LocalReadingStyle.current.scale * TEXT_MEASURE_EM).toDp() }

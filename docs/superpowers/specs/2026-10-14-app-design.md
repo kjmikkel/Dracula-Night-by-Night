@@ -87,13 +87,14 @@ data/    content DB · user DB · DataStore prefs · notifications
    Bottom teaser for the next locked entry ("Next: Dr. Seward's Diary — tonight,
    23:00"), no text preview, optional *Skip ahead*. Filter chips for characters
    and types (multi-select, persisted); empty dates collapse. Opens scrolled to
-   the first unread entry.
+   the first unread entry, or at the newest one when nothing is unread (#230).
 3. **Reader:** per-type header — diary/phonograph (author + note such as "Kept
    in shorthand"), letter (from/to, right-aligned dateline, sign-off), telegram
    (typewriter-style strip), newspaper (masthead, narrower column), memo/log.
    Body in one serif reading font with size setting. Each body block is a lazy
    list item; resume position = `(blockIndex, blockOffset)` saved on pause.
-   Bookmark toggle; swipe to previous/next unlocked entry; opening marks read.
+   Bookmark toggle; swipe to previous/next unlocked entry; reaching the end marks read (#229;
+   until then opening did).
 4. **Bookmarks:** list reached from the timeline overflow menu.
 5. **Settings:** mode, start date, skip ahead/reset, notifications and quiet
    hours, text size, theme, About (sources, licenses, GitHub link, privacy policy).
